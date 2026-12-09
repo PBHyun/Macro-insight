@@ -137,13 +137,49 @@ def yahoo(tickers: list[str]) -> dict[str, pd.Series]:
     return {t: _YF_CACHE[t] for t in tickers if t in _YF_CACHE}
 
 
+_FRED_FAILS = [0]
+
+
 def fred(series_id: str, start: str = "2015-01-01") -> pd.Series:
-    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start}"
-    df = pd.read_csv(io.StringIO(get(url).text))
+    """FRED 시계열. FRED_API_KEY가 있으면 공식 API, 없으면 CSV(느리거나 막힐 수 있음)."""
+    key = os.environ.get("FRED_API_KEY")
+    if key:
+        js = get("https://api.stlouisfed.org/fred/series/observations",
+                 params={"series_id": series_id, "api_key": key, "file_type": "json",
+                         "observation_start": start}).json()
+        s = pd.Series({pd.Timestamp(o["date"]): o["value"] for o in js.get("observations", [])})
+        return pd.to_numeric(s, errors="coerce").dropna()
+    if _FRED_FAILS[0] >= 3:
+        raise RuntimeError("FRED CSV 연속 실패로 건너뜀 (FRED_API_KEY 등록 권장)")
+    try:
+        url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start}"
+        df = pd.read_csv(io.StringIO(get(url, timeout=15).text))
+    except Exception:
+        _FRED_FAILS[0] += 1
+        raise
+    _FRED_FAILS[0] = 0
     dcol = df.columns[0]
     s = pd.to_numeric(df[series_id], errors="coerce")
     s.index = pd.to_datetime(df[dcol])
     return s.dropna()
+
+
+def us_treasury() -> pd.DataFrame:
+    """미 재무부 일별 국채 수익률 (FRED 대신 사용)."""
+    frames = []
+    for y in (TODAY.year - 2, TODAY.year - 1, TODAY.year):
+        url = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
+               f"daily-treasury-rates.csv/{y}/all?type=daily_treasury_yield_curve"
+               f"&field_tdr_date_value={y}&page&_format=csv")
+        try:
+            frames.append(pd.read_csv(io.StringIO(get(url).text)))
+        except Exception as e:  # noqa: BLE001
+            ERRORS.append(f"미 재무부 {y}: {e}")
+    if not frames:
+        raise RuntimeError("미 재무부 데이터 없음")
+    df = pd.concat(frames)
+    df["Date"] = pd.to_datetime(df["Date"])
+    return df.drop_duplicates("Date").set_index("Date").sort_index().apply(pd.to_numeric, errors="coerce")
 
 
 def ecos(stat: str, cycle: str, item: str, start: str, end: str) -> pd.Series:
@@ -240,17 +276,26 @@ def build_rates() -> list:
     if items:
         groups.append({"group": "한국", "source": "한국은행 ECOS", "items": items})
     # 미국
-    items = []
+    items, src = [], "미 재무부"
+    try:
+        ust = us_treasury()
+    except Exception as e:  # noqa: BLE001
+        ERRORS.append(f"미 재무부: {e}")
+        ust, src = None, "FRED"
     for name, sid in C.US_RATES:
         try:
-            s = fred(sid, (TODAY - timedelta(days=800)).isoformat())
+            col = {"DGS3": "3 Yr", "DGS10": "10 Yr", "DGS30": "30 Yr"}.get(sid)
+            if ust is not None and col in ust.columns:
+                s = ust[col].dropna()
+            else:
+                s = fred(sid, (TODAY - timedelta(days=800)).isoformat())
             if sid == "DGS10":
                 RATE_SERIES["US10Y"] = s
             items.append({"name": name, **stats(s, "bp"), "series": series_points(s, nd=3)})
         except Exception as e:  # noqa: BLE001
             ERRORS.append(f"{name}: {e}")
     if items:
-        groups.append({"group": "미국", "source": "FRED", "items": items})
+        groups.append({"group": "미국", "source": src, "items": items})
     # 일본
     try:
         df = jgb()
@@ -283,9 +328,17 @@ def build_simple(rows: list[tuple[str, str, float]]) -> list:
     data = yahoo([t for _, t, _ in rows])
     out = []
     for name, t, mult in rows:
-        if t in data:
-            s = data[t] * mult
-            out.append({"name": name, "ticker": t, **stats(s), "series": series_points(s)})
+        s = data.get(t)
+        if (s is None or len(s.dropna()) < 30) and re.fullmatch(r"[A-Z]{3}KRW=X", t):
+            # 원화 교차환율이 비면 달러 환율로 계산: (원/달러) ÷ (외화/달러)
+            base = yahoo(["KRW=X", f"{t[:3]}=X"])
+            if len(base) == 2:
+                s = (base["KRW=X"] / base[f"{t[:3]}=X"]).dropna()
+        if s is None:
+            continue
+        st = stats(s * mult)
+        if st:
+            out.append({"name": name, "ticker": t, **st, "series": series_points(s * mult)})
     return out
 
 
@@ -336,6 +389,8 @@ def build_sectors() -> dict:
                 continue
             s = data[t]
             st = stats(s)
+            if not st:
+                continue
             rel = {k: r2(st[k] - bstats[k]) if (bstats and st.get(k) is not None and bstats.get(k) is not None) else None
                    for k in ("w1", "m1", "m3", "m6", "y1", "ytd")}
             s1 = s[s.index >= s.index[-1] - pd.Timedelta(days=365)]
@@ -366,6 +421,8 @@ def build_ticker_bar() -> list:
         if s is None or len(s.dropna()) < 2:
             continue
         st = stats(s, "bp" if src == "rate" else "pct")
+        if not st:
+            continue
         out.append({"name": name, "kind": src, "value": st["value"], "d1": st["d1"],
                     "spark": [p[1] for p in series_points(s, 30)]})
     return out
