@@ -56,21 +56,123 @@ RATE_LV = {"DGS3": 4.05, "DGS10": 4.22, "DGS30": 4.45, "010200000": 2.62, "01021
 def fake_fred(sid, start="2018-01-01"):
     if sid in RATE_LV:
         return rate_walk(RATE_LV[sid])
-    m = pd.date_range(end=pd.Timestamp(F.TODAY), periods=96, freq="MS")
+    m = pd.date_range(end=pd.Timestamp(F.TODAY).replace(day=1) - pd.DateOffset(months=1), periods=140, freq="MS")
     base = {"CPIAUCSL": 320, "CPILFESL": 325, "PPIFIS": 148, "PCEPILFE": 125, "PAYEMS": 159500,
             "RSAFS": 725000, "CES0500000003": 36.2, "INDPRO": 103, "JTSJOL": 7600}
     if sid in base:
         g = 1 + rng.normal(0.0024, 0.0015, len(m))
         s = pd.Series(np.cumprod(g), index=m)
-        return s / s.iloc[-1] * base[sid]
+        s = s / s.iloc[-1] * base[sid]
+        if sid in ("CPIAUCSL", "CPILFESL", "CES0500000003"):  # 2025년 10월 셧다운 결측 재현
+            s = s.drop(pd.Timestamp("2025-10-01"), errors="ignore")
+        return s
     lv = {"UNRATE": 4.2, "UMCSENT": 71, "T10YIE": 2.3, "T10Y2Y": 0.35, "A191RL1Q225SBEA": 2.4,
           "IRLTLT01BRM156N": 13.2}
+    if sid == "A191RL1Q225SBEA":
+        q = pd.date_range(end=pd.Timestamp(F.TODAY), periods=44, freq="QS")
+        return pd.Series(2.2 + rng.normal(0, 1.2, len(q)), index=q)
     if sid == "ICSA":
-        w = pd.date_range(end=pd.Timestamp(F.TODAY), periods=300, freq="W-SAT")
+        w = pd.date_range(end=pd.Timestamp(F.TODAY), periods=560, freq="W-SAT")
         return pd.Series(225000 + rng.normal(0, 9000, len(w)), index=w)
-    if sid in ("T10YIE", "T10Y2Y"):
-        return rate_walk(lv[sid], 0.02)
+    if sid in ("T10YIE", "T10Y2Y", "VIXCLS"):
+        d = pd.bdate_range(end=pd.Timestamp(F.TODAY) - pd.Timedelta(days=1), periods=2800)
+        if sid == "VIXCLS":
+            return pd.Series(np.clip(17 + np.cumsum(rng.normal(0, .9, len(d))) * .15, 10, 60), index=d)
+        x = pd.Series(np.cumsum(rng.normal(0, 0.02, len(d))), index=d)
+        return x - x.iloc[-1] + lv[sid]
     return pd.Series(lv.get(sid, 50) + np.cumsum(rng.normal(0, .15, len(m))) * .3, index=m)
+
+
+_LONG = {}
+
+
+def fake_yahoo_long(tickers, period="5y", quiet=False):
+    n = {"2y": 504, "5y": 1260, "10y": 2520}.get(period, 1260)
+    di = pd.bdate_range(end=pd.Timestamp(F.TODAY), periods=n)
+    out = {}
+    for t in tickers:
+        k = (t, period)
+        if k not in _LONG:
+            if t.endswith(".KQ") and rng.random() < .5:
+                continue
+            lvl = LEVEL.get(t, rng.uniform(20, 300) if not t[0].isdigit() else rng.uniform(5000, 90000))
+            if t == "^VIX":
+                _LONG[k] = pd.Series(np.clip(17 + np.cumsum(rng.normal(0, .9, n)) * .15, 10, 60), index=di)
+            else:
+                r = rng.normal(rng.normal(0.0004, 0.0004), 0.013, n)
+                x = np.exp(np.cumsum(r))
+                _LONG[k] = pd.Series(lvl * x / x[-1], index=di)
+        out[t] = _LONG[k]
+    return out
+
+
+def fake_ff():
+    mon = T0 - timedelta(days=T0.weekday())
+    def iso(dd, hh, mm):
+        return F.et_to_kst((mon + timedelta(days=dd)).isoformat(), f"{hh:02d}:{mm:02d}").isoformat()
+    ev = [(2, 8, 30, "CPI m/m", "0.3%", "0.2%"), (2, 8, 30, "CPI y/y", "", "3.4%"), (2, 8, 30, "Core CPI m/m", "0.3%", "0.2%"),
+          (2, 14, 0, "Federal Funds Rate", "4.25%", "4.00%"), (2, 14, 0, "FOMC Statement", "", ""),
+          (3, 8, 30, "Unemployment Claims", "205K", "191K"), (3, 8, 30, "PPI m/m", "0.2%", "0.4%"),
+          (7, 8, 30, "Retail Sales m/m", "0.4%", "0.2%"), (8, 9, 15, "Industrial Production m/m", "0.1%", "-0.4%"),
+          (10, 8, 30, "Unemployment Claims", "210K", "205K"), (11, 8, 30, "Core PCE Price Index m/m", "0.2%", "0.3%"),
+          (4, 10, 0, "Prelim UoM Consumer Sentiment", "49.0", "48.0")]
+    out = [{"date": iso(d, h, m), "country": "USD", "title": t, "impact": "High", "forecast": f, "previous": p, "actual": ""}
+           for d, h, m, t, f, p in ev]
+    out.append({"date": iso(4, 22, 0), "country": "JPY", "title": "BOJ Policy Rate", "impact": "High", "forecast": "0.75%", "previous": "0.50%"})
+    return out
+
+
+def fake_rel():
+    mon = T0 - timedelta(days=T0.weekday())
+    rel = []
+    for wk in range(0, 7):
+        rel.append(((mon + timedelta(days=3 + 7 * wk)).isoformat(), "Unemployment Insurance Weekly Claims Report"))
+    for d, n in ((2, "Consumer Price Index"), (3, "Producer Price Index"), (7, "Advance Monthly Sales for Retail and Food Services"),
+                 (8, "G.17 Industrial Production and Capacity Utilization"), (11, "Personal Income and Outlays"),
+                 (18, "Gross Domestic Product"), (25, "Employment Situation"), (22, "Job Openings and Labor Turnover Survey"),
+                 (4, "Surveys of Consumers"), (32, "Consumer Price Index")):
+        rel.append(((mon + timedelta(days=d)).isoformat(), n))
+    return rel
+
+
+def fake_get(url, **kw):
+    class R:
+        def __init__(self, j): self._j = j
+        def json(self): return self._j
+    if "cnn.io" in url:
+        di = pd.date_range("2020-07-14", pd.Timestamp(T0), freq="B")
+        v = np.clip(50 + np.cumsum(rng.normal(0, 3, len(di))) * .25, 3, 97)
+        return R({"fear_and_greed": {"score": float(v[-1]), "rating": "fear", "timestamp": f"{T0}T12:00:00",
+                                     "previous_close": float(v[-2]), "previous_1_week": float(v[-6]),
+                                     "previous_1_month": float(v[-22]), "previous_1_year": float(v[-252])},
+                  "fear_and_greed_historical": {"data": [{"x": int(pd.Timestamp(d).timestamp() * 1000), "y": float(x)} for d, x in zip(di, v)]}})
+    if "alternative.me" in url:
+        di = pd.date_range("2018-02-01", pd.Timestamp(T0))
+        v = np.clip(45 + np.cumsum(rng.normal(0, 4, len(di))) * .2, 2, 98)
+        return R({"data": [{"value": str(int(x)), "timestamp": str(int(pd.Timestamp(d).timestamp()))} for d, x in zip(di[::-1], v[::-1])]})
+    if "bcb.gov.br" in url:
+        m = pd.date_range(end=pd.Timestamp(T0).replace(day=1) - pd.DateOffset(months=1), periods=130, freq="MS")
+        v = 4.5 + np.cumsum(rng.normal(0, .25, len(m))) * .4
+        return R([{"data": d.strftime("%d/%m/%Y"), "valor": f"{x:.2f}"} for d, x in zip(m, v)])
+    if "stockhub" in url:
+        raise RuntimeError("샘플: StockHub 미사용(자체 산출로 대체 확인)")
+    if "m.stock.naver.com" in url and url.endswith("/basic"):
+        return R({"stockName": "KODEX " + url.split("/")[-2]})
+    raise RuntimeError("샘플 모드: 외부 접속 안 함 " + url[:40])
+
+
+def fake_nasdaq(start, days):
+    rows = [("AVGO", "Broadcom Inc.", 1600, "$1.86", "$1.42", "after"), ("ORCL", "Oracle Corporation", 620, "$1.64", "$1.47", "after"),
+            ("ADBE", "Adobe Inc.", 160, "$5.40", "$4.81", "after"), ("COST", "Costco Wholesale Corporation", 420, "$4.27", "$3.82", "after"),
+            ("MU", "Micron Technology, Inc.", 230, "$3.95", "$1.79", "after"), ("ACN", "Accenture plc", 210, "$3.73", "$3.59", "pre"),
+            ("FDX", "FedEx Corporation", 68, "$4.02", "$3.95", "after"), ("NKE", "Nike, Inc.", 95, "$0.38", "$0.78", "after")]
+    return [{"date": (T0 + timedelta(days=1 + i * 2)).isoformat(), "symbol": s, "name": n, "mcap": c, "eps": e, "lastEps": l,
+             "nEst": 20 + i, "fq": "Nov/2026", "when": "장후" if w == "after" else "장전"} for i, (s, n, c, e, l, w) in enumerate(rows)]
+
+
+def fake_kind(start, end):
+    return [{"date": (T0 + timedelta(days=1)).isoformat(), "code": "339770", "corp": "교촌에프앤비", "title": "2026년 3분기 실적발표", "mk": "1", "time": "15:00"},
+            {"date": (T0 + timedelta(days=6)).isoformat(), "code": "263750", "corp": "펄어비스", "title": "3분기 실적 발표", "mk": "2", "time": ""}]
 
 
 def fake_ecos(stat, cycle, item, start, end):
@@ -86,79 +188,23 @@ def fake_jgb():
 
 
 F.yahoo = fake_yahoo
+F.yahoo_long = fake_yahoo_long
 F.fred = fake_fred
 F.ecos = fake_ecos
 F.jgb = fake_jgb
+F.get = fake_get
+F.ff_raw = fake_ff
+F.fred_release_dates = fake_rel
+F.nasdaq_earnings = fake_nasdaq
+F.kind_earnings = fake_kind
 F.brazil_10y = lambda: (rate_walk(13.4, 0.08), "NTN-F 근사(Tesouro Direto)")
-F.us_holdings = lambda t: [{"name": n, "symbol": n[:4].upper(), "weight": w} for n, w in
-                           zip(["NVIDIA", "Microsoft", "Apple", "Broadcom", "Oracle"], [14.2, 12.8, 11.9, 5.1, 3.4])]
-F.kr_holdings = lambda c: [{"name": n, "symbol": "", "weight": w} for n, w in
-                           zip(["삼성전자", "SK하이닉스", "한미반도체", "리노공업", "이수페타시스"], [24.1, 21.3, 6.2, 4.4, 3.9])]
-
+F.us_holdings = lambda t: [{"name": n, "symbol": n2, "weight": w} for n, n2, w in
+                           zip(["NVIDIA Corp", "Microsoft Corp", "Apple Inc", "Broadcom Inc", "Oracle Corp"],
+                               ["NVDA", "MSFT", "AAPL", "AVGO", "ORCL"], [14.2, 12.8, 11.9, 5.1, 3.4])]
+F.kr_holdings = lambda c: [{"name": n, "symbol": cd, "weight": w} for n, cd, w in
+                           zip(["삼성전자", "SK하이닉스", "한미반도체", "리노공업", "이수페타시스"],
+                               ["005930", "000660", "042700", "058470", "007660"], [24.1, 21.3, 6.2, 4.4, 3.9])]
 T0 = F.TODAY
-
-
-def fake_cnn_and_more():
-    rows = []
-    for name, lv in (("CNN 공포·탐욕 (미국)", 48), ("크립토 공포·탐욕", 38)):
-        s = pd.Series(np.clip(lv + np.cumsum(rng.normal(0, 3, 370)) * .4, 5, 95),
-                      index=pd.date_range(end=pd.Timestamp(T0), periods=370))
-        v = s.values
-        rows.append({"name": name, "note": "샘플", "now": round(v[-1]), "prev": round(v[-2]),
-                     "w1": round(v[-8]), "m1": round(v[-31]), "y1": round(v[0]),
-                     "label": F.label_fg(v[-1]), "series": F.series_points(s, 370, 0)})
-    return rows
-
-
-_orig_sent = F.build_sentiment
-
-
-def sentiment():
-    real = _orig_sent()  # VIX + 한국 F&G 는 계산 로직 그대로
-    extra = fake_cnn_and_more()
-    return [real[0], extra[0], *real[1:], extra[1]]
-
-
-F.build_sentiment = sentiment
-
-
-def calendar():
-    start = T0 - timedelta(days=T0.weekday() + 7)
-    ev = []
-    sample = [(0, "21:30", "미국", "신규 실업수당 청구 (Unemployment Claims)", "High", "225K", "221K"),
-              (2, "22:30", "미국", "소비자물가(CPI) (CPI m/m)", "High", "0.3%", "0.2%"),
-              (3, "22:30", "미국", "생산자물가(PPI) (PPI m/m)", "High", "0.2%", "0.4%"),
-              (8, "22:30", "미국", "소매판매 (Retail Sales m/m)", "High", "0.4%", "0.1%"),
-              (9, "04:00", "미국", "FOMC 기준금리 결정 (Federal Funds Rate)", "High", "3.50%", "3.75%"),
-              (9, "04:30", "미국", "FOMC 기자회견 (FOMC Press Conference)", "High", None, None),
-              (10, "12:00", "일본", "일본은행 금리 결정 (BOJ Policy Rate)", "High", "0.75%", "0.50%"),
-              (11, "00:00", "미국", "미시간대 소비심리(예비) (Prelim UoM Consumer Sentiment)", "Medium", "72.0", "71.0"),
-              (16, "22:30", "미국", "근원 PCE 물가 (Core PCE Price Index m/m)", "High", "0.2%", "0.3%"),
-              (16, "22:30", "미국", "GDP (Final GDP q/q)", "Medium", "2.8%", "2.8%")]
-    for d, t, c, title, imp, fc, pv in sample:
-        dd = start + timedelta(days=d)
-        ev.append({"date": dd.isoformat(), "time": t, "country": c, "title": title, "impact": imp,
-                   "forecast": fc, "previous": pv, "actual": ("0.3%" if dd < T0 and fc else None)})
-    ev += F.kr_export_dates(start, start + timedelta(days=20))
-    ev.append({"date": (start + timedelta(days=15)).isoformat(), "time": "10:00", "country": "한국",
-               "title": "한국은행 금통위 (예시: config/kr_events.json 에 직접 입력)", "impact": "High"})
-    ev.sort(key=lambda e: (e["date"], e.get("time") or ""))
-    earn = []
-    for i, (sym, name, cap, eps, when) in enumerate([("AVGO", "Broadcom", 1600, "1.86", "장후"),
-                                                     ("ORCL", "Oracle", 620, "1.64", "장후"),
-                                                     ("ADBE", "Adobe", 160, "5.40", "장후"),
-                                                     ("COST", "Costco", 420, "4.27", "장후"),
-                                                     ("MU", "Micron", 230, "3.95", "장후"),
-                                                     ("NKE", "Nike", 95, "0.38", "장후"),
-                                                     ("FDX", "FedEx", 68, "4.02", "장후"),
-                                                     ("ACN", "Accenture", 210, "3.73", "장전")]):
-        earn.append({"date": (T0 + timedelta(days=1 + i)).isoformat(), "symbol": sym, "name": name,
-                     "mcap": cap, "eps": eps, "lastEps": None, "when": when})
-    return {"start": start.isoformat(), "end": (start + timedelta(days=20)).isoformat(), "events": ev, "earnings": earn}
-
-
-F.build_calendar = calendar
-
 
 def exports():
     items = []

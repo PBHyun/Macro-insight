@@ -51,12 +51,13 @@ US_SECTORS = [
     ("XLV", "헬스케어"), ("XLI", "산업재"), ("XLB", "소재"), ("XLRE", "부동산"),
     ("XLU", "유틸리티"),
 ]
-KR_SECTORS = [
-    ("069500", "KODEX 200"), ("091160", "반도체"), ("305720", "2차전지"),
-    ("091180", "자동차"), ("102960", "조선·기계"), ("449450", "방산"),
-    ("091170", "은행"), ("102970", "증권"), ("266420", "헬스케어"),
-    ("117460", "에너지화학"), ("117680", "철강"), ("117700", "건설"),
-    ("266360", "미디어·엔터"),
+KR_SECTORS = [  # 표시명은 참고용 — 화면에는 실제 ETF 상품명도 함께 표시됨
+    ("069500", "KODEX 200"), ("091160", "반도체"), ("266370", "IT하드웨어"), ("266360", "IT소프트웨어"),
+    ("305720", "2차전지"), ("091180", "자동차"), ("102960", "조선"), ("449450", "방산"),
+    ("139230", "중공업"), ("091170", "은행"), ("102970", "증권"), ("140700", "보험"),
+    ("117700", "건설"), ("117680", "철강"), ("117460", "에너지화학"), ("266420", "헬스케어"),
+    ("244580", "바이오"), ("228790", "화장품"), ("300950", "게임"), ("266390", "경기소비재"),
+    ("266410", "필수소비재"), ("140710", "운송"),
 ]
 
 # ── 미국 금리 (FRED 시리즈) ─────────────────────────────────
@@ -68,26 +69,50 @@ KR_RATES = [("국고 3년", "010200000"), ("국고 10년", "010210000"), ("국�
 # ── 일본 국채 (재무성 CSV 열 이름) ──────────────────────────
 JP_RATES = [("JGB 3년", "3Y"), ("JGB 10년", "10Y"), ("JGB 30년", "30Y")]
 
-# ── 경제지표 (FRED) ──────────────────────────────────────────
-# kind: yoy(전년비 %) / mom(전월비 %) / diff(전월 대비 증감) / level
-# rule: up_hawk(오르면 금리↑) / up_dove(오르면 금리↓) / neutral
+# ── 경제지표 ────────────────────────────────────────────────
+# key, 표시명, FRED 시리즈, 계산(yoy 전년비 / mom 전월비 / diff 전월 대비 증감 / level 그대로 / k 천 단위),
+# 해석 유형, 판단 기준폭, 목표치, 단위, 소수, 주기(M 월 / W 주 / Q 분기 / D 일)
+#  해석 유형: infl 물가 / lab_pos 고용(오르면 고용 개선) / lab_neg 고용(오르면 고용 악화)
+#            growth 경기 / bei 기대인플레 / curve 장단기차 / kr_infl 한국 물가 / br_infl 브라질 물가
+#  판단 기준폭: 최근값이 '직전 3회 평균'(주간은 직전 4주 평균, 일간은 1개월 전)보다 이만큼 이상 다르면 방향 판단
 US_MACRO = [
-    ("美 CPI (전년비)", "CPIAUCSL", "yoy", "up_hawk", "%"),
-    ("美 근원 CPI (전년비)", "CPILFESL", "yoy", "up_hawk", "%"),
-    ("美 PPI 최종수요 (전년비)", "PPIFIS", "yoy", "up_hawk", "%"),
-    ("美 근원 PCE (전년비)", "PCEPILFE", "yoy", "up_hawk", "%"),
-    ("美 비농업 고용 (전월 대비, 천명)", "PAYEMS", "diff", "up_hawk", "천명"),
-    ("美 실업률", "UNRATE", "level", "up_dove", "%"),
-    ("美 소매판매 (전월비)", "RSAFS", "mom", "up_hawk", "%"),
-    ("美 시간당 임금 (전년비)", "CES0500000003", "yoy", "up_hawk", "%"),
-    ("美 신규 실업수당 청구 (천건)", "ICSA", "level_k", "up_dove", "천건"),
-    ("美 JOLTS 구인 (천건)", "JTSJOL", "level", "up_hawk", "천건"),
-    ("美 실질 GDP (전기비 연율)", "A191RL1Q225SBEA", "level", "up_hawk", "%"),
-    ("美 산업생산 (전월비)", "INDPRO", "mom", "up_hawk", "%"),
-    ("美 미시간대 소비심리", "UMCSENT", "level", "up_hawk", "pt"),
-    ("美 10년 기대인플레(BEI)", "T10YIE", "level", "up_hawk", "%"),
-    ("美 10Y-2Y 스프레드", "T10Y2Y", "level", "neutral", "%p"),
+    ("US_CPI", "美 소비자물가 (전년비)", "CPIAUCSL", "yoy", "infl", 0.1, 2.0, "%", 1, "M"),
+    ("US_CCPI", "美 근원 CPI (전년비)", "CPILFESL", "yoy", "infl", 0.1, 2.0, "%", 1, "M"),
+    ("US_PPI", "美 생산자물가 (전년비)", "PPIFIS", "yoy", "infl", 0.2, None, "%", 1, "M"),
+    ("US_CPCE", "美 근원 PCE 물가 (전년비)", "PCEPILFE", "yoy", "infl", 0.1, 2.0, "%", 1, "M"),
+    ("US_NFP", "美 비농업 고용 (전월대비)", "PAYEMS", "diff", "lab_pos", 30, None, "천명", 0, "M"),
+    ("US_UR", "美 실업률", "UNRATE", "level", "lab_neg", 0.1, None, "%", 1, "M"),
+    ("US_RS", "美 소매판매 (전월비)", "RSAFS", "mom", "growth", 0.3, None, "%", 1, "M"),
+    ("US_AHE", "美 시간당 임금 (전년비)", "CES0500000003", "yoy", "infl", 0.1, None, "%", 1, "M"),
+    ("US_CLAIMS", "美 신규 실업수당 청구 (주간)", "ICSA", "k", "lab_neg", 5, None, "천건", 0, "W"),
+    ("US_JOLTS", "美 구인건수 (JOLTS)", "JTSJOL", "k", "lab_pos", 0.15, None, "백만건", 2, "M"),
+    ("US_GDP", "美 실질 GDP (전기비 연율)", "A191RL1Q225SBEA", "level", "growth", 0.5, None, "%", 1, "Q"),
+    ("US_IP", "美 산업생산 (전년비)", "INDPRO", "yoy", "growth", 0.3, None, "%", 1, "M"),
+    ("US_UMC", "美 미시간대 소비심리", "UMCSENT", "level", "growth", 1.5, None, "pt", 1, "M"),
+    ("US_BEI", "美 10년 기대인플레이션 (BEI)", "T10YIE", "level", "bei", 0.05, None, "%", 2, "D"),
+    ("US_CURVE", "美 장단기 금리차 (10년-2년)", "T10Y2Y", "level", "curve", 0.05, None, "%p", 2, "D"),
 ]
+# 다음 발표일(FRED 발표 일정 이름의 일부, 미 동부시간)과 시장 예상치(ForexFactory 제목, 계산 방식)
+#  예상치 방식: direct 그대로 / mm 전월비 예상으로 전년비를 추정
+MACRO_NEXT = {
+    "US_CPI": ("Consumer Price Index", "08:30", [("CPI y/y", "direct"), ("CPI m/m", "mm")]),
+    "US_CCPI": ("Consumer Price Index", "08:30", [("Core CPI y/y", "direct"), ("Core CPI m/m", "mm")]),
+    "US_PPI": ("Producer Price Index", "08:30", [("PPI y/y", "direct"), ("PPI m/m", "mm")]),
+    "US_CPCE": ("Personal Income and Outlays", "08:30", [("Core PCE Price Index y/y", "direct"), ("Core PCE Price Index m/m", "mm")]),
+    "US_NFP": ("Employment Situation", "08:30", [("Non-Farm Employment Change", "direct")]),
+    "US_UR": ("Employment Situation", "08:30", [("Unemployment Rate", "direct")]),
+    "US_AHE": ("Employment Situation", "08:30", [("Average Hourly Earnings y/y", "direct"), ("Average Hourly Earnings m/m", "mm")]),
+    "US_RS": ("Advance Monthly Sales for Retail", "08:30", [("Retail Sales m/m", "direct")]),
+    "US_CLAIMS": ("Unemployment Insurance Weekly Claims", "08:30", [("Unemployment Claims", "direct")]),
+    "US_JOLTS": ("Job Openings and Labor Turnover", "10:00", [("JOLTS Job Openings", "direct")]),
+    "US_GDP": ("Gross Domestic Product", "08:30", [("Advance GDP q/q", "direct"), ("Prelim GDP q/q", "direct"), ("Final GDP q/q", "direct")]),
+    "US_IP": ("Industrial Production", "09:15", [("Industrial Production m/m", "mm")]),
+    "US_UMC": ("Surveys of Consumers", "10:00", [("Prelim UoM Consumer Sentiment", "direct"), ("Revised UoM Consumer Sentiment", "direct")]),
+}
+# FOMC 정책결정일(미 동부시간 14:00 발표 → 한국시간 다음날 새벽). 연준 발표 일정 확인 후 추가
+#  2027년은 연준의 2026-11-12 수정 일정 기준(10월 26~27일 회의는 전략 논의 전용이라 금리 결정 없음)
+FOMC_DATES = ["2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09",
+              "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17"]
 
 # ── 품목별 수출 (관세청 HS 4단위, 근사 매핑) ────────────────
 EXPORT_ITEMS = [
@@ -117,3 +142,4 @@ NEWS_QUERIES = [
 
 # ── 미국 실적 일정: 시가총액 하한 (달러) ────────────────────
 EARNINGS_MIN_MCAP = 30_000_000_000
+EARNINGS_DAYS = 21          # 실적 일정 조회 기간(일)

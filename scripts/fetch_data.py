@@ -6,6 +6,7 @@ GitHub Actions에서 하루 2회 실행되어 docs/data/market.json 을 갱신�
 환경변수(선택):
   ECOS_API_KEY     한국은행 ECOS 인증키 (국고채 금리, 한국 CPI)
   DATA_GO_KR_KEY   공공데이터포털 인증키 (관세청 품목별 수출)
+  FRED_API_KEY     FRED 인증키 (경제지표, 다음 발표일 일정, VIX 장기)
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from difflib import SequenceMatcher
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import requests
 
@@ -251,6 +253,136 @@ def brazil_10y() -> tuple[pd.Series, str]:
 
 
 # ─────────────────────────────────────────────────────────────
+# 장기 시계열·시간 변환 공통
+# ─────────────────────────────────────────────────────────────
+_YL_CACHE: dict[str, pd.Series] = {}
+
+
+def yahoo_long(tickers: list[str], period: str = "5y", quiet: bool = False) -> dict[str, pd.Series]:
+    """야후 종가 장기(기본 5년). 섹터 비교 차트·심리 지수 장기 차트용."""
+    import yfinance as yf
+
+    key = lambda t: f"{t}|{period}"  # noqa: E731
+    need = [t for t in dict.fromkeys(tickers) if key(t) not in _YL_CACHE]
+    for i in range(0, len(need), 60):
+        chunk = need[i:i + 60]
+        log(f"yahoo {period}: {len(chunk)} tickers")
+        try:
+            df = yf.download(chunk, period=period, interval="1d", auto_adjust=False,
+                             progress=False, group_by="column", threads=True)
+        except Exception as e:  # noqa: BLE001
+            if not quiet:
+                ERRORS.append(f"야후 {period}: {e}")
+            continue
+        if df is None or df.empty:
+            continue
+        close = df["Close"] if isinstance(df.columns, pd.MultiIndex) else df[["Close"]].rename(columns={"Close": chunk[0]})
+        for t in chunk:
+            if t in close.columns:
+                s = close[t].dropna()
+                if len(s):
+                    s.index = pd.to_datetime(s.index).tz_localize(None).normalize()
+                    _YL_CACHE[key(t)] = s[~s.index.duplicated(keep="last")]
+    miss = [t for t in tickers if key(t) not in _YL_CACHE]
+    if miss and not quiet:
+        ERRORS.append(f"야후 {period} 데이터 없음: {', '.join(miss[:8])}{' 외' if len(miss) > 8 else ''}")
+    return {t: _YL_CACHE[key(t)] for t in tickers if key(t) in _YL_CACHE}
+
+
+def compress(s: pd.Series, nd: int = 4, daily_days: int = 730, step: int = 1) -> list:
+    """차트용 압축: 최근 daily_days 는 일별(step 간격), 그 이전은 주말 종가."""
+    s = s.dropna()
+    if s.empty:
+        return []
+    cut = s.index[-1] - pd.Timedelta(days=daily_days)
+    old = s[s.index <= cut]
+    if len(old):
+        old = old.groupby(old.index.to_period("W-FRI")).last()
+        old.index = old.index.to_timestamp(how="end").normalize()
+    new = s[s.index > cut]
+    if step > 1 and len(new) > 2:
+        new = pd.concat([new.iloc[:-1:step], new.iloc[-1:]])
+    out = pd.concat([old, new]).sort_index()
+    out = out[~out.index.duplicated(keep="last")]
+    return [[d.strftime("%Y-%m-%d"), r2(v, nd)] for d, v in out.items()]
+
+
+def _sig(v, n=4):
+    """유효숫자 n자리로 반올림(차트용 용량 절약)."""
+    if v is None or pd.isna(v) or v == 0:
+        return r2(v)
+    return round(float(v), max(0, n - 1 - int(math.floor(math.log10(abs(float(v)))))))
+
+
+def et_to_kst(day: str, hhmm: str) -> datetime:
+    """미 동부시간(서머타임 반영) → 한국시간."""
+    h, m = map(int, hhmm.split(":"))
+    d = date.fromisoformat(day)
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime(d.year, d.month, d.day, h, m, tzinfo=ZoneInfo("America/New_York")).astimezone(KST)
+    except Exception:  # noqa: BLE001  tzdata 없을 때: 3월 둘째 일요일 ~ 11월 첫째 일요일
+        mar = date(d.year, 3, 8) + timedelta(days=(6 - date(d.year, 3, 8).weekday()) % 7)
+        nov = date(d.year, 11, 1) + timedelta(days=(6 - date(d.year, 11, 1).weekday()) % 7)
+        off = -4 if mar <= d < nov else -5
+        return datetime(d.year, d.month, d.day, h, m, tzinfo=timezone(timedelta(hours=off))).astimezone(KST)
+
+
+def fnum(x):
+    """'0.3%' '215K' '7.20M' '$1.86' → 숫자 (단위 제외)."""
+    if x is None:
+        return None
+    t = re.sub(r"[%$,KMBT<>\s]", "", str(x))
+    try:
+        return float(t)
+    except ValueError:
+        return None
+
+
+_FF: list | None = None
+
+
+def ff_raw() -> list:
+    """ForexFactory 이번 주·다음 주 일정(예상치·이전값·실제값). 한 번만 받아 재사용."""
+    global _FF
+    if _FF is not None:
+        return _FF
+    _FF = []
+    for wk in ("thisweek", "nextweek"):
+        try:
+            _FF += get(f"https://nfs.faireconomy.media/ff_calendar_{wk}.json").json()
+        except Exception as e:  # noqa: BLE001
+            if wk == "thisweek":
+                ERRORS.append(f"ForexFactory: {e}")
+    return _FF
+
+
+_REL: list | None = None
+
+
+def fred_release_dates() -> list:
+    """FRED 발표 일정(오늘~45일). [(YYYY-MM-DD, 발표 이름)] — FRED_API_KEY 필요."""
+    global _REL
+    if _REL is not None:
+        return _REL
+    _REL = []
+    key = os.environ.get("FRED_API_KEY")
+    if not key:
+        ERRORS.append("FRED_API_KEY 미설정 → 다음 발표일은 ForexFactory 2주치만 표시")
+        return _REL
+    try:
+        js = get("https://api.stlouisfed.org/fred/releases/dates",
+                 params={"api_key": key, "file_type": "json", "limit": 1000, "sort_order": "asc",
+                         "realtime_start": (TODAY - timedelta(days=7)).isoformat(),
+                         "realtime_end": (TODAY + timedelta(days=45)).isoformat(),
+                         "include_release_dates_with_no_data": "true"}).json()
+        _REL = [(x["date"], x.get("release_name", "")) for x in js.get("release_dates", [])]
+    except Exception as e:  # noqa: BLE001
+        ERRORS.append(f"FRED 발표 일정: {e}")
+    return _REL
+
+
+# ─────────────────────────────────────────────────────────────
 # 섹션 빌더
 # ─────────────────────────────────────────────────────────────
 RATE_SERIES: dict[str, pd.Series] = {}
@@ -378,35 +510,70 @@ def kr_holdings(code: str) -> list:
         return []
 
 
+def _kr_etf_name(code: str) -> str | None:
+    try:
+        js = get(f"https://m.stock.naver.com/api/stock/{code}/basic", timeout=10).json()
+        return js.get("stockName") or js.get("itemName")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _px_stats(s: pd.Series) -> dict:
+    """보유종목 주가 요약: 최근가, 1주·1개월·3개월·1년 수익률(%), 1년 차트(이틀 간격)."""
+    st = stats(s) or {}
+    s1 = s[s.index >= s.index[-1] - pd.Timedelta(days=366)]
+    pts = pd.concat([s1.iloc[:-1:2], s1.iloc[-1:]]) if len(s1) > 2 else s1
+    return {"last": st.get("value"), "d1": st.get("d1"), "w1": st.get("w1"), "m1": st.get("m1"), "m3": st.get("m3"),
+            "y1": st.get("y1"), "date": st.get("date"), "s": [[d.strftime("%Y-%m-%d"), _sig(v)] for d, v in pts.items()]}
+
+
 def build_sectors() -> dict:
-    def block(rows, bench_ticker, holder):
-        data = yahoo([t for t, _ in rows])
-        bench = data.get(bench_ticker)
-        bstats = stats(bench) if bench is not None else None
+    px: dict[str, dict] = {}
+
+    def block(rows, bench, holder, kr):
+        tick = [t for t, _ in rows]
+        long = yahoo_long(tick, "5y")
         items = []
         for t, name in rows:
-            if t not in data:
+            s = long.get(t)
+            if s is None or len(s) < 30:
                 continue
-            s = data[t]
             st = stats(s)
             if not st:
                 continue
-            rel = {k: r2(st[k] - bstats[k]) if (bstats and st.get(k) is not None and bstats.get(k) is not None) else None
-                   for k in ("w1", "m1", "m3", "m6", "y1", "ytd")}
-            s1 = s[s.index >= s.index[-1] - pd.Timedelta(days=365)]
-            idx = (s1 / s1.iloc[0] * 100)
-            items.append({"ticker": t.replace(".KS", ""), "name": name, **st, "rel": rel,
-                          "series": series_points(idx, 370, 2), "holdings": holder(t)})
-        bser = None
-        if bench is not None:
-            b1 = bench[bench.index >= bench.index[-1] - pd.Timedelta(days=365)]
-            bser = series_points(b1 / b1.iloc[0] * 100, 370, 2)
-        return {"bench": bench_ticker.replace(".KS", ""), "benchSeries": bser, "items": items}
+            code = t.replace(".KS", "")
+            items.append({"ticker": code, "name": name, "pname": _kr_etf_name(code) if kr else None, **st,
+                          "s": [[d, _sig(v)] for d, v in compress(s, 4, 400, 2)],
+                          "holdings": holder(t) if t != bench else []})
+        b = next((x for x in items if x["ticker"] == bench.replace(".KS", "")), None)
+        for it in items:
+            it["rel"] = {k: r2(it[k] - b[k]) if (b and it.get(k) is not None and b.get(k) is not None) else None
+                         for k in ("d1", "w1", "m1", "m3", "m6", "y1", "ytd")}
+        asof = max((x["date"] for x in items), default=None)
+        return {"bench": bench.replace(".KS", ""), "asof": asof, "items": items}
 
-    us = block(C.US_SECTORS, "SPY", us_holdings)
-    kr_rows = [(f"{c}.KS", n) for c, n in C.KR_SECTORS]
-    kr = block(kr_rows, "069500.KS", lambda t: kr_holdings(t.replace(".KS", "")))
-    return {"us": us, "kr": kr}
+    us = block(C.US_SECTORS, "SPY", us_holdings, False)
+    kr = block([(f"{c}.KS", n) for c, n in C.KR_SECTORS], "069500.KS", lambda t: kr_holdings(t.replace(".KS", "")), True)
+    # 보유종목 주가 (중복 제거, 한 번에 받기)
+    us_syms = sorted({h["symbol"] for it in us["items"] for h in it.get("holdings", []) if h.get("symbol")})
+    kr_codes = sorted({str(h["symbol"]) for it in kr["items"] for h in it.get("holdings", [])
+                       if re.fullmatch(r"\d{6}", str(h.get("symbol") or ""))})
+    got = yahoo_long(us_syms, "2y", quiet=True)
+    for sym, s in got.items():
+        px[sym] = _px_stats(s)
+    ks = yahoo_long([c + ".KS" for c in kr_codes], "2y", quiet=True)
+    miss = [c for c in kr_codes if c + ".KS" not in ks]
+    kq = yahoo_long([c + ".KQ" for c in miss], "2y", quiet=True) if miss else {}
+    for c in kr_codes:
+        s = ks.get(c + ".KS")
+        if s is None:
+            s = kq.get(c + ".KQ")
+        if s is not None and len(s) > 30:
+            px[c] = _px_stats(s)
+    nf = [x for x in us_syms + kr_codes if x not in px]
+    if nf:
+        ERRORS.append(f"보유종목 주가 없음 {len(nf)}건: {', '.join(nf[:8])}")
+    return {"us": us, "kr": kr, "px": px}
 
 
 def build_ticker_bar() -> list:
@@ -436,9 +603,45 @@ def label_fg(v):
             else "탐욕" if v <= 75 else "극단적 탐욕")
 
 
+def _fg_pack(s: pd.Series, name: str, note: str, src: str, **extra) -> dict:
+    s = s.dropna()
+    s = s[~s.index.duplicated(keep="last")].sort_index()
+    last = s.index[-1]
+    at = lambda dl: r2(_asof(s, last - dl), 0)  # noqa: E731
+    return {"name": name, "note": note, "src": src, "date": last.strftime("%Y-%m-%d"),
+            "now": r2(s.iloc[-1], 0), "prev": r2(s.iloc[-2], 0) if len(s) > 1 else None,
+            "w1": at(pd.Timedelta(days=7)), "m1": at(pd.DateOffset(months=1)), "y1": at(pd.DateOffset(years=1)),
+            "label": label_fg(s.iloc[-1]), "series": compress(s, 0, 400, 1), **extra}
+
+
+KR_FG_NAMES = {"momentum": "모멘텀", "strength": "주가강도", "price_strength": "주가강도", "breadth": "시장폭",
+               "volatility": "변동성", "safe_haven": "안전자산", "safehaven": "안전자산", "put_call": "풋/콜",
+               "junk_bond": "신용", "foreign": "외국인"}
+
+
+def _stockhub_kr() -> dict:
+    hdr = {"Referer": "https://stockhub.kr/fear-greed", "Accept": "application/json"}
+    cur = get("https://stockhub.kr/api/fear-greed", params={"market": "kr"}, headers=hdr).json()
+    hist = get("https://stockhub.kr/api/fear-greed/history", headers=hdr).json().get("data", [])
+    pts = {pd.Timestamp(x["date"][:10]): float(x["kr"]) for x in hist if x.get("kr") is not None}
+    if cur.get("score") is not None:
+        pts[pd.Timestamp(str(cur.get("timestamp") or TODAY.isoformat())[:10])] = float(cur["score"])
+    s = pd.Series(pts).sort_index()
+    if len(s) < 5:
+        raise RuntimeError("StockHub 이력 부족")
+    comps = []
+    ind = cur.get("indicators") or {}
+    items = ind.items() if isinstance(ind, dict) else [(x.get("name") or x.get("key"), x) for x in ind if isinstance(x, dict)]
+    for k, v in items:
+        val = v.get("score", v.get("value")) if isinstance(v, dict) else v
+        if isinstance(val, (int, float)):
+            comps.append({"name": KR_FG_NAMES.get(str(k).lower(), str(k)), "value": r2(val, 0)})
+    return _fg_pack(s, "韓 공포·탐욕 지수", "StockHub 한국 공포탐욕지수", "StockHub", components=comps)
+
+
 def kr_fear_greed() -> dict:
     """KOSPI 기반 자체 산출 공포·탐욕 지수 (5개 구성요소의 1년 백분위 평균)."""
-    d = yahoo(["^KS11", "GC=F", "KRW=X"])
+    d = yahoo_long(["^KS11", "GC=F", "KRW=X"], "5y")
     k = d["^KS11"]
     gold_krw = (d["GC=F"] * d["KRW=X"]).dropna()
     comp = pd.DataFrame(index=k.index)
@@ -451,132 +654,145 @@ def kr_fear_greed() -> dict:
     comp["안전자산"] = k.pct_change(20) - g.pct_change(20)
     pct = comp.rolling(252, min_periods=120).apply(lambda x: (x[:-1] < x[-1]).mean() * 100, raw=True)
     idx = pct.mean(axis=1).dropna()
-    last = idx.index[-1]
-
-    def at(delta):
-        v = _asof(idx, last - delta)
-        return r2(v, 0)
-
-    return {
-        "name": "한국 공포·탐욕 (자체 산출)",
-        "note": "KOSPI 기반 5개 요소의 1년 백분위 평균. 외부 지수와 수치가 다를 수 있음",
-        "now": r2(idx.iloc[-1], 0), "prev": r2(idx.iloc[-2], 0),
-        "w1": at(pd.Timedelta(days=7)), "m1": at(pd.DateOffset(months=1)), "y1": at(pd.DateOffset(years=1)),
-        "label": label_fg(idx.iloc[-1]),
-        "components": [{"name": c, "value": r2(pct[c].dropna().iloc[-1], 0)} for c in pct.columns
-                       if len(pct[c].dropna())],
-        "series": series_points(idx, 370, 0),
-    }
+    return _fg_pack(idx, "韓 공포·탐욕 지수", "KOSPI 기반 5개 요소의 1년 백분위 평균(자체 산출). 외부 지수와 수치가 다를 수 있음", "자체 산출",
+                    components=[{"name": c, "value": r2(pct[c].dropna().iloc[-1], 0)} for c in pct.columns if len(pct[c].dropna())])
 
 
 def build_sentiment() -> list:
     out = []
     try:
-        v = yahoo(["^VIX"])["^VIX"]
-        last = v.index[-1]
-        out.append({"name": "VIX", "note": "S&P 500 변동성 지수 (20 이상 경계, 30 이상 공포)",
+        v = None
+        if os.environ.get("FRED_API_KEY"):
+            try:
+                v = fred("VIXCLS", f"{TODAY.year - 11}-01-01")
+            except Exception:  # noqa: BLE001
+                v = None
+        yv = yahoo_long(["^VIX"], "10y").get("^VIX")
+        if v is None or len(v) < 100:
+            v = yv
+        elif yv is not None and len(yv):
+            v = v.combine_first(yv)   # FRED는 하루 늦게 올라오므로 야후 최신값으로 보충
+        st = stats(v)
+        out.append({"key": "VIX", "name": "VIX 변동성 지수", "note": "S&P 500 옵션 기반 30일 예상 변동성 (20 이상 경계, 30 이상 공포)",
+                    "src": "CBOE(FRED·Yahoo)", "scale": "vix", "date": st["date"],
                     "now": r2(v.iloc[-1]), "prev": r2(v.iloc[-2]),
-                    "w1": r2(_asof(v, last - pd.Timedelta(days=7))),
-                    "m1": r2(_asof(v, last - pd.DateOffset(months=1))),
-                    "y1": r2(_asof(v, last - pd.DateOffset(years=1))),
+                    "w1": r2(_asof(v, v.index[-1] - pd.Timedelta(days=7))),
+                    "m1": r2(_asof(v, v.index[-1] - pd.DateOffset(months=1))),
+                    "y1": r2(_asof(v, v.index[-1] - pd.DateOffset(years=1))),
+                    "chg": {k: st.get(k) for k in ("d1", "m1", "y1", "ytd")},
                     "label": "공포" if v.iloc[-1] >= 30 else "경계" if v.iloc[-1] >= 20 else "안정",
-                    "scale": "vix", "series": series_points(v, 370, 2)})
+                    "series": compress(v, 2, 400, 1)})
     except Exception as e:  # noqa: BLE001
         ERRORS.append(f"VIX: {e}")
     try:
-        start = (TODAY - timedelta(days=400)).isoformat()
-        js = get(f"https://production.dataviz.cnn.io/index/fearandgreed/graphdata/{start}",
+        js = get("https://production.dataviz.cnn.io/index/fearandgreed/graphdata/2020-07-14",
                  headers={"Referer": "https://edition.cnn.com/", "Origin": "https://edition.cnn.com"}).json()
         fg = js["fear_and_greed"]
         hist = js.get("fear_and_greed_historical", {}).get("data", [])
-        ser = [[datetime.fromtimestamp(p["x"] / 1000, tz=timezone.utc).strftime("%Y-%m-%d"), r2(p["y"], 0)] for p in hist]
-        out.append({"name": "CNN 공포·탐욕 (미국)", "note": "CNN Business Fear & Greed Index",
-                    "now": r2(fg["score"], 0), "prev": r2(fg.get("previous_close"), 0),
-                    "w1": r2(fg.get("previous_1_week"), 0), "m1": r2(fg.get("previous_1_month"), 0),
-                    "y1": r2(fg.get("previous_1_year"), 0), "label": label_fg(fg["score"]), "series": ser})
+        s = pd.Series({pd.Timestamp(datetime.fromtimestamp(p["x"] / 1000, tz=timezone.utc).date()): float(p["y"]) for p in hist})
+        if fg.get("timestamp"):
+            s.loc[pd.Timestamp(str(fg["timestamp"])[:10])] = float(fg["score"])
+        it = _fg_pack(s.sort_index(), "美 공포·탐욕 지수", "CNN Fear & Greed", "CNN")
+        for k, f in (("prev", "previous_close"), ("w1", "previous_1_week"), ("m1", "previous_1_month"), ("y1", "previous_1_year")):
+            if fg.get(f) is not None:
+                it[k] = r2(fg[f], 0)
+        out.append(it)
     except Exception as e:  # noqa: BLE001
         ERRORS.append(f"CNN F&G: {e}")
     try:
-        out.append(kr_fear_greed())
+        out.append(_stockhub_kr())
     except Exception as e:  # noqa: BLE001
-        ERRORS.append(f"한국 F&G: {e}")
+        ERRORS.append(f"StockHub 한국 F&G: {e} → 자체 산출로 대체")
+        try:
+            out.append(kr_fear_greed())
+        except Exception as e2:  # noqa: BLE001
+            ERRORS.append(f"한국 F&G: {e2}")
     try:
-        js = get("https://api.alternative.me/fng/?limit=400").json()["data"]
-        vals = [int(d["value"]) for d in js]
-        ser = [[datetime.fromtimestamp(int(d["timestamp"]), tz=timezone.utc).strftime("%Y-%m-%d"), int(d["value"])]
-               for d in reversed(js)]
-        pick = lambda i: vals[i] if len(vals) > i else None  # noqa: E731
-        out.append({"name": "크립토 공포·탐욕", "note": "alternative.me Crypto Fear & Greed",
-                    "now": vals[0], "prev": pick(1), "w1": pick(7), "m1": pick(30), "y1": pick(365),
-                    "label": label_fg(vals[0]), "series": ser})
+        js = get("https://api.alternative.me/fng/?limit=0&format=json").json()["data"]
+        s = pd.Series({pd.Timestamp(datetime.fromtimestamp(int(d["timestamp"]), tz=timezone.utc).date()): float(d["value"]) for d in js})
+        out.append(_fg_pack(s.sort_index(), "비트코인 공포·탐욕 지수", "alternative.me Crypto Fear & Greed", "alternative.me"))
     except Exception as e:  # noqa: BLE001
         ERRORS.append(f"크립토 F&G: {e}")
     return out
 
 
 # ── 주요 일정 ────────────────────────────────────────────────
-FF_KO = {
-    "CPI": "소비자물가(CPI)", "Core CPI": "근원 CPI", "PPI": "생산자물가(PPI)", "Core PPI": "근원 PPI",
-    "Retail Sales": "소매판매", "Core Retail Sales": "근원 소매판매", "Unemployment Claims": "신규 실업수당 청구",
-    "Non-Farm Employment Change": "비농업 고용", "Unemployment Rate": "실업률",
-    "Average Hourly Earnings": "시간당 평균임금", "Federal Funds Rate": "FOMC 기준금리 결정",
-    "FOMC Statement": "FOMC 성명", "FOMC Press Conference": "FOMC 기자회견", "FOMC Meeting Minutes": "FOMC 의사록",
-    "Core PCE Price Index": "근원 PCE 물가", "GDP": "GDP", "Advance GDP": "GDP 속보치",
-    "Prelim UoM Consumer Sentiment": "미시간대 소비심리(예비)", "Revised UoM Consumer Sentiment": "미시간대 소비심리(확정)",
-    "ISM Manufacturing PMI": "ISM 제조업 PMI", "ISM Services PMI": "ISM 서비스업 PMI",
-    "JOLTS Job Openings": "JOLTS 구인", "ADP Non-Farm Employment Change": "ADP 고용",
-    "BOJ Policy Rate": "일본은행 금리 결정", "Main Refinancing Rate": "ECB 금리 결정",
-    "Industrial Production": "산업생산", "Building Permits": "건축허가", "Housing Starts": "주택착공",
-    "Durable Goods Orders": "내구재 주문", "Trade Balance": "무역수지",
-}
 COUNTRY_KO = {"USD": "미국", "EUR": "유로", "JPY": "일본", "CNY": "중국", "GBP": "영국", "KRW": "한국"}
+# ForexFactory 제목 → (묶음, 행 이름). 같은 날 같은 묶음은 일정 하나로 합침
+FF_GROUP = {
+    "CPI m/m": ("CPI", "CPI 전월비"), "CPI y/y": ("CPI", "CPI 전년비"),
+    "Core CPI m/m": ("CPI", "근원 CPI 전월비"), "Core CPI y/y": ("CPI", "근원 CPI 전년비"),
+    "PPI m/m": ("PPI", "PPI 전월비"), "PPI y/y": ("PPI", "PPI 전년비"), "Core PPI m/m": ("PPI", "근원 PPI 전월비"),
+    "Non-Farm Employment Change": ("NFP", "비농업 고용(천명)"), "Unemployment Rate": ("NFP", "실업률"),
+    "Average Hourly Earnings m/m": ("NFP", "시간당 임금 전월비"), "Average Hourly Earnings y/y": ("NFP", "시간당 임금 전년비"),
+    "Core PCE Price Index m/m": ("PCE", "근원 PCE 전월비"), "Core PCE Price Index y/y": ("PCE", "근원 PCE 전년비"),
+    "Personal Spending m/m": ("PCE", "개인소비 전월비"), "Personal Income m/m": ("PCE", "개인소득 전월비"),
+    "Advance GDP q/q": ("GDP", "GDP 속보치(연율)"), "Prelim GDP q/q": ("GDP", "GDP 잠정치(연율)"), "Final GDP q/q": ("GDP", "GDP 확정치(연율)"),
+    "Retail Sales m/m": ("RETAIL", "소매판매 전월비"), "Core Retail Sales m/m": ("RETAIL", "근원 소매판매 전월비"),
+    "Unemployment Claims": ("CLAIMS", "신규 실업수당 청구"), "JOLTS Job Openings": ("JOLTS", "JOLTS 구인건수"),
+    "ISM Manufacturing PMI": ("ISMM", "ISM 제조업 PMI"), "ISM Services PMI": ("ISMS", "ISM 서비스업 PMI"),
+    "Prelim UoM Consumer Sentiment": ("UOM", "미시간대 소비심리(예비)"), "Revised UoM Consumer Sentiment": ("UOM", "미시간대 소비심리(확정)"),
+    "Prelim UoM Inflation Expectations": ("UOM", "1년 기대인플레(예비)"),
+    "Industrial Production m/m": ("IP", "산업생산 전월비"), "ADP Non-Farm Employment Change": ("ADP", "ADP 민간고용(천명)"),
+    "Federal Funds Rate": ("FOMC", "기준금리(상단)"), "FOMC Statement": ("FOMC", "성명서"),
+    "FOMC Economic Projections": ("FOMC", "경제전망(점도표)"), "FOMC Press Conference": ("FOMC", "의장 기자회견"),
+    "FOMC Meeting Minutes": ("FOMCMIN", "FOMC 의사록"),
+}
+GROUP_INFO = {  # 묶음 → (일정 이름, 중요도 3/2/1, 경제지표 탭 key)
+    "CPI": ("소비자물가(CPI)", 3, "US_CPI"), "PPI": ("생산자물가(PPI)", 3, "US_PPI"),
+    "NFP": ("고용보고서(비농업고용·실업률)", 3, "US_NFP"), "PCE": ("PCE 물가·개인소비", 3, "US_CPCE"),
+    "GDP": ("실질 GDP", 3, "US_GDP"), "RETAIL": ("소매판매", 3, "US_RS"), "CLAIMS": ("신규 실업수당 청구", 2, "US_CLAIMS"),
+    "JOLTS": ("JOLTS 구인건수", 2, "US_JOLTS"), "ISMM": ("ISM 제조업 PMI", 3, None), "ISMS": ("ISM 서비스업 PMI", 3, None),
+    "UOM": ("미시간대 소비심리", 2, "US_UMC"), "IP": ("산업생산", 2, "US_IP"), "ADP": ("ADP 민간고용", 2, None),
+    "FOMC": ("FOMC 기준금리 결정", 3, None), "FOMCMIN": ("FOMC 의사록", 2, None),
+}
+FRED_GROUP = [  # FRED 발표 이름(일부) → (묶음, 미 동부시간)
+    ("Consumer Price Index", "CPI", "08:30"), ("Producer Price Index", "PPI", "08:30"),
+    ("Employment Situation", "NFP", "08:30"), ("Personal Income and Outlays", "PCE", "08:30"),
+    ("Gross Domestic Product", "GDP", "08:30"), ("Advance Monthly Sales for Retail", "RETAIL", "08:30"),
+    ("Unemployment Insurance Weekly Claims", "CLAIMS", "08:30"), ("Job Openings and Labor Turnover", "JOLTS", "10:00"),
+    ("Industrial Production", "IP", "09:15"), ("Surveys of Consumers", "UOM", "10:00"),
+]
+OTHER_KO = {"BOJ Policy Rate": "일본은행 금리 결정", "Main Refinancing Rate": "ECB 금리 결정",
+            "ECB Press Conference": "ECB 기자회견", "BOJ Press Conference": "일본은행 기자회견",
+            "Monetary Policy Statement": "통화정책 성명", "CPI y/y": "소비자물가 전년비", "GDP q/y": "GDP 전년비",
+            "Manufacturing PMI": "제조업 PMI", "Caixin Manufacturing PMI": "차이신 제조업 PMI", "Trade Balance": "무역수지"}
 
 
-def ff_events() -> list:
-    events = []
-    for wk in ("thisweek", "nextweek"):
+def _ff_store() -> list:
+    """ForexFactory 일정을 30일 보관(지나간 발표의 실제값을 계속 보여주기 위함)."""
+    store = {}
+    if CAL_STORE.exists():
         try:
-            js = get(f"https://nfs.faireconomy.media/ff_calendar_{wk}.json").json()
-        except Exception as e:  # noqa: BLE001
-            if wk == "thisweek":
-                ERRORS.append(f"ForexFactory: {e}")
-            continue
-        for e in js:
-            if e.get("country") not in ("USD", "EUR", "JPY", "CNY"):
-                continue
-            if e.get("impact") not in ("High",) and e.get("country") != "USD":
-                continue
-            if e.get("impact") not in ("High", "Medium"):
-                continue
-            dt = datetime.fromisoformat(e["date"]).astimezone(KST)
-            title = e.get("title", "")
-            ko = FF_KO.get(re.sub(r"\s+(m/m|y/y|q/q)$", "", title), None)
-            events.append({
-                "date": dt.strftime("%Y-%m-%d"), "time": dt.strftime("%H:%M"),
-                "country": COUNTRY_KO.get(e["country"], e["country"]),
-                "title": f"{ko} ({title})" if ko else title,
-                "impact": e.get("impact"), "forecast": e.get("forecast") or None,
-                "previous": e.get("previous") or None, "actual": e.get("actual") or None,
-            })
-    return events
+            store = json.loads(CAL_STORE.read_text("utf-8"))
+        except Exception:  # noqa: BLE001
+            store = {}
+    for e in ff_raw():
+        k = f'{e.get("date")}|{e.get("country")}|{e.get("title")}'
+        store[k] = {x: e.get(x) for x in ("date", "country", "title", "impact", "forecast", "previous", "actual")}
+    cut = (TODAY - timedelta(days=30)).isoformat()
+    store = {k: v for k, v in store.items() if "T" in str(v.get("date", "")) and str(v.get("date", ""))[:10] >= cut}
+    CAL_STORE.write_text(json.dumps(store, ensure_ascii=False, indent=0), "utf-8")
+    return list(store.values())
 
 
 def kr_export_dates(start: date, end: date) -> list:
     """관세청 수출입 통계 발표일(통상 1일·11일·21일, 주말이면 다음 평일)."""
     out, d = [], date(start.year, start.month, 1)
     while d <= end:
-        for day, title in ((1, "수출입 동향(전월 확정)"), (11, "1~10일 수출입 (관세청)"), (21, "1~20일 수출입 (관세청)")):
+        for day, title in ((1, "월간 수출입 동향 (산업부)"), (11, "1~10일 수출입 (관세청 잠정)"), (21, "1~20일 수출입 (관세청 잠정)")):
             x = date(d.year, d.month, day)
             while x.weekday() >= 5:
                 x += timedelta(days=1)
             if start <= x <= end:
-                out.append({"date": x.isoformat(), "time": "09:00" if day != 1 else "09:00", "country": "한국",
-                            "title": title, "impact": "Medium"})
+                out.append({"date": x.isoformat(), "time": "09:00", "country": "한국", "title": title,
+                            "imp": 2, "kind": "macro", "mkey": "EXPORTS"})
         d = (d.replace(day=28) + timedelta(days=4)).replace(day=1)
     return out
 
 
-def nasdaq_earnings(start: date, days: int = 14) -> list:
+def nasdaq_earnings(start: date, days: int) -> list:
+    """Nasdaq 실적 발표 일정(시가총액 하한 이상, EPS 컨센서스 포함)."""
     out, fails = [], 0
     for i in range(days):
         d = start + timedelta(days=i)
@@ -587,7 +803,8 @@ def nasdaq_earnings(start: date, days: int = 14) -> list:
             break
         try:
             js = get(f"https://api.nasdaq.com/api/calendar/earnings?date={d.isoformat()}",
-                     headers={"Accept": "application/json"}, timeout=12).json()
+                     headers={"Accept": "application/json, text/plain, */*", "Origin": "https://www.nasdaq.com",
+                              "Referer": "https://www.nasdaq.com/"}, timeout=15).json()
             rows = (js.get("data") or {}).get("rows") or []
             fails = 0
         except Exception as e:  # noqa: BLE001
@@ -595,112 +812,400 @@ def nasdaq_earnings(start: date, days: int = 14) -> list:
             fails += 1
             continue
         for r in rows:
-            try:
-                mcap = float(re.sub(r"[^\d.]", "", r.get("marketCap") or "0") or 0)
-            except ValueError:
-                mcap = 0
-            if mcap < C.EARNINGS_MIN_MCAP:
+            mcap = fnum(r.get("marketCap")) or 0
+            sym = (r.get("symbol") or "").strip()
+            if mcap < C.EARNINGS_MIN_MCAP or not sym or "." in sym:
                 continue
             t = (r.get("time") or "").lower()
-            out.append({"date": d.isoformat(), "symbol": r.get("symbol"), "name": r.get("name"),
-                        "mcap": round(mcap / 1e9), "eps": r.get("epsForecast") or None,
-                        "lastEps": r.get("lastYearEPS") or None,
+            out.append({"date": d.isoformat(), "symbol": sym, "name": r.get("name"), "mcap": round(mcap / 1e9),
+                        "eps": r.get("epsForecast") or None, "lastEps": r.get("lastYearEPS") or None,
+                        "nEst": r.get("noOfEsts") or None, "fq": r.get("fiscalQuarterEnding") or None,
                         "when": "장전" if "pre" in t else "장후" if "after" in t else ""})
     out.sort(key=lambda x: (x["date"], -x["mcap"]))
     return out
 
 
-def build_calendar() -> dict:
-    start = TODAY - timedelta(days=TODAY.weekday() + 7)   # 지난주 월요일
-    end = start + timedelta(days=20)
-    store = {}
-    if CAL_STORE.exists():
+def kind_earnings(start: date, end: date) -> list:
+    """KRX KIND 기업설명회(IR) 일정 중 '실적' 발표 (코스피 1·코스닥 2)."""
+    out = []
+    for mk in ("1", "2"):
         try:
-            store = json.loads(CAL_STORE.read_text("utf-8"))
-        except Exception:  # noqa: BLE001
-            store = {}
-    for e in ff_events():
-        store[f'{e["date"]}|{e["country"]}|{e["title"]}'] = e
-    store = {k: v for k, v in store.items() if v["date"] >= (TODAY - timedelta(days=30)).isoformat()}
-    CAL_STORE.write_text(json.dumps(store, ensure_ascii=False, indent=0), "utf-8")
+            r = requests.post("https://kind.krx.co.kr/corpgeneral/irschedule.do", timeout=40,
+                              headers={**UA, "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                                       "X-Requested-With": "XMLHttpRequest",
+                                       "Referer": "https://kind.krx.co.kr/corpgeneral/irschedule.do?method=searchIRScheduleMain"},
+                              data={"method": "searchIRScheduleSub", "forward": "searchirschedule_sub", "currentPageSize": "3000",
+                                    "pageIndex": "1", "orderMode": "4", "orderStat": "A", "marketType": mk,
+                                    "fromDate": start.isoformat(), "toDate": end.isoformat(),
+                                    "searchFromDate": start.isoformat(), "searchToDate": end.isoformat()})
+            r.raise_for_status()
+        except Exception as e:  # noqa: BLE001
+            ERRORS.append(f"KIND 실적 일정({'코스피' if mk == '1' else '코스닥'}): {e}")
+            continue
+        html = r.content.decode("utf-8", "replace")
+        txt = lambda h: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", h)).strip()  # noqa: E731
+        for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S):
+            tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
+            if len(tds) < 6:
+                continue
+            m = re.search(r"companysummary_open\('(\w+)'\)", tr)
+            title = txt(tds[2])
+            ds = re.search(r"\d{4}-\d{2}-\d{2}", txt(tds[4]) + " " + txt(tds[0]))
+            if not m or "실적" not in title or not ds:
+                continue
+            code = m.group(1)
+            code = code + "0" if len(code) == 5 else code
+            tm = txt(tds[5])
+            out.append({"date": ds.group(0), "code": code, "corp": txt(tds[1]), "title": title, "mk": mk,
+                        "time": tm if re.match(r"\d{1,2}:\d{2}", tm) else ""})
+    seen, uniq = set(), []
+    for x in out:
+        if (x["corp"], x["date"]) not in seen:
+            seen.add((x["corp"], x["date"]))
+            uniq.append(x)
+    return uniq
 
-    events = [v for v in store.values() if start.isoformat() <= v["date"] <= end.isoformat()]
-    events += kr_export_dates(start, end)
+
+def build_calendar() -> dict:
+    start = TODAY - timedelta(days=TODAY.weekday())   # 이번 주 월요일
+    end = start + timedelta(days=20)                   # 3주
+    s_iso, e_iso = start.isoformat(), end.isoformat()
+    ev: list[dict] = []
+    groups: dict[tuple, dict] = {}
+    for e in _ff_store():
+        try:
+            t = datetime.fromisoformat(e["date"]).astimezone(KST)
+        except Exception:  # noqa: BLE001
+            continue
+        if not (s_iso <= t.date().isoformat() <= e_iso):
+            continue
+        cty, title, imp = e.get("country"), e.get("title", ""), e.get("impact")
+        if cty == "USD" and title in FF_GROUP:
+            g, row = FF_GROUP[title]
+            gk = (t.date().isoformat(), g)
+            gi = groups.setdefault(gk, {"t": t, "rows": [], "imp": imp})
+            gi["t"] = min(gi["t"], t)
+            gi["rows"].append([row, e.get("previous") or "", e.get("forecast") or "", e.get("actual") or ""])
+            continue
+        if cty not in COUNTRY_KO or imp not in ("High", "Medium") or (cty != "USD" and imp != "High"):
+            continue
+        if cty == "USD" and imp != "High" and "Speaks" in title:
+            continue
+        ko = OTHER_KO.get(title)
+        ev.append({"date": t.date().isoformat(), "time": t.strftime("%H:%M"), "country": COUNTRY_KO[cty],
+                   "title": f"{ko} ({title})" if ko else title, "imp": 3 if imp == "High" else 2, "kind": "macro",
+                   "rows": [[ko or title, e.get("previous") or "", e.get("forecast") or "", e.get("actual") or ""]]
+                   if (e.get("forecast") or e.get("previous")) else []})
+    # FRED 발표 일정으로 2주 이후(ForexFactory 범위 밖) 미국 지표 보충
+    for d, name in fred_release_dates():
+        for pat, g, et in FRED_GROUP:
+            if pat.lower() in name.lower():
+                t = et_to_kst(d, et)
+                if s_iso <= t.date().isoformat() <= e_iso:
+                    groups.setdefault((t.date().isoformat(), g), {"t": t, "rows": [], "imp": None})
+    for d in C.FOMC_DATES:
+        t = et_to_kst(d, "14:00")
+        if s_iso <= t.date().isoformat() <= e_iso:
+            groups.setdefault((t.date().isoformat(), "FOMC"), {"t": t, "rows": [], "imp": "High"})
+    for (day, g), gi in groups.items():
+        name, imp, mkey = GROUP_INFO.get(g, (g, 2, None))
+        ev.append({"date": day, "time": gi["t"].strftime("%H:%M"), "country": "미국", "title": name, "imp": imp,
+                   "kind": "macro", "mkey": mkey, "rows": gi["rows"]})
+    ev += kr_export_dates(start, end)
     if KR_EVENTS.exists():
         for e in json.loads(KR_EVENTS.read_text("utf-8")):
-            if start.isoformat() <= e["date"] <= end.isoformat():
-                events.append({"country": "한국", "impact": "High", "time": "", **e})
-    events.sort(key=lambda e: (e["date"], e.get("time") or ""))
-    return {"start": start.isoformat(), "end": end.isoformat(), "events": events,
-            "earnings": nasdaq_earnings(TODAY, 14)}
+            if s_iso <= e["date"] <= e_iso:
+                ev.append({"country": "한국", "time": "", "kind": "macro",
+                           "imp": 3 if e.get("impact", "High") == "High" else 2,
+                           "mkey": "BOK" if "금통위" in e.get("title", "") else None,
+                           **{k: v for k, v in e.items() if k != "impact"}})
+    # 실적: 미국(Nasdaq) · 한국(KIND)
+    us = nasdaq_earnings(TODAY, max(1, (end - TODAY).days + 1))
+    px_syms = [x["symbol"] for x in sorted(us, key=lambda x: -x["mcap"])[:40]]
+    for x in us:
+        if x["when"] == "장후":
+            t = et_to_kst(x["date"], "16:05")
+        elif x["when"] == "장전":
+            t = et_to_kst(x["date"], "07:00")
+        else:
+            t = et_to_kst(x["date"], "12:00")
+        eps, ly = fnum(x["eps"]), fnum(x["lastEps"])
+        growth = f"{(eps / ly - 1) * 100:+.0f}%" if eps is not None and ly and ly > 0 else "-"
+        nm = re.sub(r",? (Inc|Corp|Corporation|Incorporated|Holdings|Ltd|plc|Co)\.?$", "", x["name"] or x["symbol"]).strip()
+        ev.append({"date": t.date().isoformat(), "time": t.strftime("%H:%M") if x["when"] else "", "country": "미국",
+                   "title": f'{nm} ({x["symbol"]})',
+                   "symbol": x["symbol"], "kind": "earn_us", "imp": 3 if x["mcap"] >= 500 else 2 if x["mcap"] >= 100 else 1,
+                   "fc": x["eps"] or "", "pv": x["lastEps"] or "", "tag": x["when"] or "시간 미정",
+                   "rows": [["회계분기", x["fq"] or "-", ""], ["EPS 컨센서스", x["eps"] or "-", f"애널리스트 {x['nEst']}명" if x["nEst"] else ""],
+                            ["전년 동기 EPS", x["lastEps"] or "-", f"예상 증가율 {growth}"],
+                            ["시가총액", f"${x['mcap']:,}B", x["when"] or "시간 미정"]]})
+    kr = kind_earnings(TODAY, end)
+    for x in kr:
+        ev.append({"date": x["date"], "time": x["time"], "country": "한국", "title": f"{x['corp']} {x['title']}",
+                   "code": x["code"], "kind": "earn_kr", "imp": 2 if x["mk"] == "1" else 1,
+                   "rows": [["발표", x["title"], x["time"] or "시간 미정"], ["시장", "코스피" if x["mk"] == "1" else "코스닥", x["code"]]]})
+    # 실적 종목 주가(1년)
+    px = {}
+    got = yahoo_long(px_syms, "2y", quiet=True)
+    for sym, s in got.items():
+        px[sym] = _px_stats(s)
+    kr_codes = [x["code"] for x in kr][:40]
+    if kr_codes:
+        mk = {x["code"]: x["mk"] for x in kr}
+        got = yahoo_long([c + (".KS" if mk[c] == "1" else ".KQ") for c in kr_codes], "2y", quiet=True)
+        for t, s in got.items():
+            px[t.split(".")[0]] = _px_stats(s)
+    ev = [e for e in ev if s_iso <= e["date"] <= e_iso]
+    ev.sort(key=lambda e: (e["date"], e.get("time") or "99:99", -e.get("imp", 1)))
+    return {"start": s_iso, "end": e_iso, "events": ev, "px": px,
+            "earnings": [x for x in us if x["date"] <= e_iso]}
 
 
 # ── 경제지표 ────────────────────────────────────────────────
-def _macro_row(name, s: pd.Series, kind, rule, unit, src, freq_hint=None):
+# (판단 문구, 성격, 시장 영향) — 성격: hawk 금리 상승 요인 / dove 금리 하락 요인 / flat 중립
+MACRO_TXT = {
+    "infl": {1: ("물가 재가속", "hawk", "연준 금리인하 기대 약화 → 美 국채금리·달러 상승 압력. 장기채와 고PER 성장주에 부담, 원화 약세 요인."),
+             -1: ("물가 둔화", "dove", "금리인하 기대 강화 → 금리 하락·채권 강세에 우호. 성장주 밸류에이션 부담 완화."),
+             0: ("물가 횡보", "flat", "추세 변화가 크지 않음 → 다음 발표가 예상치를 웃도는지·밑도는지에 시장 반응이 갈림.")},
+    "kr_infl": {1: ("물가 재가속", "hawk", "한국은행 인하 여력 축소 → 국고채 금리 상승 압력, 원화 채권 약세 요인."),
+                -1: ("물가 둔화", "dove", "한국은행 인하 여력 확대 → 국고채 금리 하락, 채권에 우호."),
+                0: ("물가 횡보", "flat", "한국은행 정책 경로에 주는 영향 제한적.")},
+    "br_infl": {1: ("물가 재가속", "hawk", "Selic 인하 지연 가능성 → 브라질 국채 금리 상승(가격 하락), 헤알 변동성 확대."),
+                -1: ("물가 둔화", "dove", "Selic 인하 기대 강화 → 브라질 국채 가격 상승에 우호."),
+                0: ("물가 횡보", "flat", "브라질 통화정책 경로 변화 제한적.")},
+    "lab_pos": {1: ("고용 개선", "hawk", "경기 견조 신호 → 금리인하 기대 후퇴, 금리 상승. 경기민감주에 우호, 채권엔 부담."),
+                -1: ("고용 둔화", "dove", "금리인하 기대 강화 → 美 금리 하락·채권 강세. 둔화가 깊어지면 경기민감주에 부담."),
+                0: ("고용 유지", "flat", "고용 흐름 변화 제한적.")},
+    "lab_neg": {1: ("고용 둔화", "dove", "금리인하 기대 강화 → 美 금리 하락·채권 강세. 둔화가 깊어지면 경기민감주에 부담."),
+                -1: ("고용 개선", "hawk", "경기 견조 신호 → 금리인하 기대 후퇴, 금리 상승. 경기민감주에 우호, 채권엔 부담."),
+                0: ("고용 유지", "flat", "고용 흐름 변화 제한적.")},
+    "growth": {1: ("경기 개선", "hawk", "성장 기대 상승 → 경기민감주·소형주에 우호, 금리 상승 압력."),
+               -1: ("경기 둔화", "dove", "성장 우려 → 금리 하락·채권에 우호, 방어주 상대 강세."),
+               0: ("경기 횡보", "flat", "경기 방향 신호가 뚜렷하지 않음.")},
+    "bei": {1: ("기대인플레 상승", "hawk", "장기금리 상승 압력. 금·원자재 등 실물자산이 상대적으로 유리."),
+            -1: ("기대인플레 하락", "dove", "장기금리 하락 요인, 채권에 우호."),
+            0: ("기대인플레 안정", "flat", "장기 물가 기대 변화 제한적.")},
+}
+MACRO_SCEN = {  # 예상 상회 / 하회 시 통상 반응
+    "infl": ("금리·달러↑, 성장주 부담", "금리↓, 채권·성장주 우호"),
+    "kr_infl": ("국고채 금리↑", "국고채 금리↓"),
+    "lab_pos": ("인하 기대↓ 금리↑", "인하 기대↑ 금리↓"),
+    "lab_neg": ("인하 기대↑ 금리↓", "고용 견조 확인, 금리↑"),
+    "growth": ("경기민감주↑ 금리↑", "방어주·채권 선호"),
+}
+
+
+def _curve_txt(v, d):
+    if v < 0:
+        return ("장단기 역전", "dove", "10년물 금리가 2년물보다 낮은 상태 → 시장이 향후 금리인하·경기 둔화를 반영. 과거 경기 침체에 앞서 나타난 경우가 많은 신호.")
+    if d > 0:
+        return ("스티프닝(차이 확대)", "hawk" if v > 0.5 else "flat",
+                "장기물 금리가 상대적으로 더 높아지는 구간 → 은행 순이자마진에 우호, 장기채 가격엔 부담. 역전이 풀리는 국면은 과거 경기 둔화와 맞물린 경우가 있었음.")
+    if d < 0:
+        return ("플래트닝(차이 축소)", "dove", "장기물 금리가 상대적으로 덜 오르거나 더 내림 → 성장 기대 약화 신호, 장기채에 상대적으로 우호.")
+    return ("커브 안정", "flat", "장단기 금리차 변화 제한적.")
+
+
+def _monthly(s: pd.Series, freq: str) -> pd.Series:
     s = s.dropna()
-    if kind == "yoy":
-        per = 4 if freq_hint == "Q" else 12
-        v = (s / s.shift(per) - 1) * 100
-    elif kind == "mom":
-        v = (s / s.shift(1) - 1) * 100
-    elif kind == "diff":
-        v = s.diff()
-    elif kind == "level_k":
-        v = s / 1000
+    s.index = pd.to_datetime(s.index)
+    if freq == "Q":
+        return s.resample("QS").last()
+    return s.resample("MS").last()  # 결측월(예: 2025년 10월 셧다운)도 빈칸으로 남겨 달력 기준으로 비교
+
+
+def _ratio_change(s: pd.Series, per: int) -> tuple[pd.Series, pd.Series]:
+    """달력 기준 변화율(%). 비교 기준월이 비어 있으면 앞뒤 달 로그 보간값을 쓰고 표시(est=True)."""
+    filled = pd.Series(np.exp(np.log(s.where(s > 0)).interpolate(limit_area="inside")), index=s.index)
+    base_raw, base = s.shift(per), filled.shift(per)
+    out = (s / base - 1) * 100
+    est = base_raw.isna() & base.notna()
+    return out.dropna(), est.reindex(out.dropna().index).fillna(False)
+
+
+def _label(d: pd.Timestamp, freq: str) -> str:
+    if freq == "Q":
+        return f"{d.year} Q{(d.month - 1) // 3 + 1}"
+    if freq == "M":
+        return d.strftime("%Y.%m")
+    return d.strftime("%y.%m.%d")
+
+
+def _fmtv(v, dec, unit=""):
+    return "-" if v is None or pd.isna(v) else f"{v:,.{dec}f}{unit}"
+
+
+def _macro_next(key: str, idx_raw: pd.Series | None, typ: str, dec: int, unit: str) -> dict | None:
+    """다음 발표일(FRED 일정) + 시장 예상치(ForexFactory) + 예상 상회·하회 시 시나리오."""
+    spec = C.MACRO_NEXT.get(key)
+    if not spec:
+        return None
+    rel_name, et, ff_titles = spec
+    cands = []
+    for d, name in fred_release_dates():
+        if rel_name.lower() in name.lower():
+            t = et_to_kst(d, et)
+            if t > NOW:
+                cands.append(t)
+    ff = [e for e in ff_raw() if e.get("country") == "USD" and not e.get("actual")]
+    ff_hit = None
+    for title, mode in ff_titles:
+        for e in ff:
+            if e.get("title") == title and e.get("forecast"):
+                t = datetime.fromisoformat(e["date"]).astimezone(KST)
+                if t <= NOW:
+                    continue
+                if cands and abs((t.date() - min(cands).date()).days) > 1:
+                    continue
+                ff_hit = (e, mode, t)
+                break
+        if ff_hit:
+            break
+    when = min(cands) if cands else (ff_hit[2] if ff_hit else None)
+    if when is None:
+        return None
+    out = {"date": when.strftime("%Y-%m-%d"), "time": when.strftime("%H:%M"), "fc": "", "fc_note": ""}
+    if ff_hit:
+        e, mode, _ = ff_hit
+        if mode == "mm" and idx_raw is not None:
+            mm = fnum(e["forecast"])
+            imp = _implied_yoy(idx_raw, mm)
+            if imp is not None:
+                out["fc"] = f"≈{imp:.{max(dec, 1)}f}%"
+                out["fc_note"] = f"전월비 예상 {e['forecast']}로 추정한 전년비"
+                out["fc_num"] = r2(imp, 2)
+        else:
+            n = fnum(e["forecast"])
+            out["fc"] = e["forecast"]
+            out["fc_num"] = n
+            out["fc_note"] = f"ForexFactory 예상치 ({e['title']})"
+        if e.get("previous"):
+            out["ff_prev"] = e["previous"]
+    up, dn = MACRO_SCEN.get(typ, ("", ""))
+    out["up"], out["dn"] = up, dn
+    return out
+
+
+def _implied_yoy(idx: pd.Series, mm) -> float | None:
+    """(최근 지수 × (1+전월비 예상)) ÷ 12개월 전 같은 달 지수 − 1. 기준월이 비면 앞뒤 달 로그 보간."""
+    if mm is None:
+        return None
+    m = _monthly(idx, "M")
+    m = m[m.index <= m.last_valid_index()] if m.last_valid_index() is not None else m
+    if len(m) < 14 or pd.isna(m.iloc[-1]):
+        return None
+    filled = np.exp(np.log(m).interpolate(limit_area="inside"))
+    tgt = m.index[-1] + pd.DateOffset(months=1)
+    base_d = tgt - pd.DateOffset(years=1)
+    if base_d not in filled.index or pd.isna(filled.loc[base_d]):
+        return None
+    return float((m.iloc[-1] * (1 + mm / 100) / filled.loc[base_d] - 1) * 100)
+
+
+def _macro_item(spec: tuple, raw: pd.Series, src: str) -> dict:
+    key, name, sid, kind, typ, thr, target, unit, dec, freq = spec
+    est = None
+    if freq in ("M", "Q"):
+        s = _monthly(raw, freq)
+        per = 4 if freq == "Q" else 12
+        if kind == "yoy":
+            v, est = _ratio_change(s, per)
+        elif kind == "mom":
+            v, est = _ratio_change(s, 1)
+        elif kind == "diff":
+            v = s.diff().dropna()
+        elif kind == "k":
+            v = (s / 1000).dropna()
+        else:
+            v = s.dropna()
     else:
-        v = s
+        v = raw.dropna() / (1000 if kind == "k" else 1)
     v = v.dropna()
-    if kind == "level_k":  # 주간 지표 → 4주 평균과 비교
-        cur, prev = v.iloc[-1], v.iloc[-5:-1].mean()
+    if len(v) < 6:
+        raise RuntimeError("자료 부족")
+    last_d, cur = v.index[-1], float(v.iloc[-1])
+    u = unit if unit in ("%", "%p") else ""
+    if freq == "W":
+        a4, b4 = float(v.iloc[-4:].mean()), float(v.iloc[-8:-4].mean())
+        ch = a4 - b4
+        prev = float(v.iloc[-2])
+        ref = f"4주 평균 {_fmtv(a4, dec)} (직전 4주 {_fmtv(b4, dec)}) · 이전 주 {_fmtv(prev, dec)}"
+    elif freq == "D":
+        base = _asof(v, last_d - pd.Timedelta(days=30))
+        ch = cur - float(base) if base is not None else 0.0
+        prev = float(v.iloc[-2])
+        ref = f"1개월 전 {_fmtv(base, dec, u)} 대비 {ch:+.2f}%p"
     else:
-        cur, prev = v.iloc[-1], v.iloc[-2]
-    delta = cur - prev
-    eps = 1e-9
-    if rule == "neutral" or abs(delta) < eps:
-        tag = "중립"
-    elif (delta > 0) == (rule == "up_hawk"):
-        tag = "금리↑"
+        prev = float(v.iloc[-2])
+        avg3 = float(v.iloc[-4:-1].mean())
+        ch = cur - avg3
+        ref = f"이전 {_fmtv(prev, dec, u)} · 직전 3회 평균 {_fmtv(avg3, dec, u)}"
+    if target is not None:
+        ref += f" · 목표({target:g}%) 대비 {cur - target:+.1f}%p"
+    if est is not None and len(est) and bool(est.iloc[-1]):
+        ref += " · 1년 전 값이 비어 있어 앞뒤 달로 보간"
+    d = 1 if ch > thr else -1 if ch < -thr else 0
+    if typ == "curve":
+        tag, tone, impact = _curve_txt(cur, d)
     else:
-        tag = "금리↓"
-    direction = "상승" if delta > 0 else "하락" if delta < 0 else "보합"
-    if kind == "diff":
-        direction = "증가폭 확대" if delta > 0 else "증가폭 축소"
-    base = "4주 평균" if kind == "level_k" else "직전"
-    comment = f"{base} {r2(prev)}{unit} → {r2(cur)}{unit} ({direction})"
-    if tag == "금리↑":
-        comment += ". 물가·경기 강세 신호로 금리 상승 요인"
-    elif tag == "금리↓":
-        comment += ". 물가 둔화·경기 약화 신호로 금리 하락 요인"
-    elif name.endswith("스프레드"):
-        comment += ". " + ("장단기 역전 상태" if cur < 0 else "양(+)의 기울기")
-    return {"name": name, "date": v.index[-1].strftime("%Y-%m"), "value": r2(cur), "prev": r2(prev),
-            "unit": unit, "tag": tag, "comment": comment, "source": src,
-            "series": [[d.strftime("%Y-%m-%d"), r2(x)] for d, x in v.tail(36).items()]}
+        tag, tone, impact = MACRO_TXT[typ][d]
+    if freq == "D":
+        wk = v.groupby(v.index.to_period("W-FRI")).last()
+        wk.index = wk.index.to_timestamp(how="end").normalize()
+        rec = wk.iloc[-6:]
+    else:
+        rec = v.iloc[-6:]
+    recent = [[_label(i, "D" if freq in ("W", "D") else freq), r2(x, dec)] for i, x in rec.items()]
+    if freq == "D":
+        series = compress(v[v.index >= last_d - pd.DateOffset(years=10)], 3, 730, 2)
+    else:
+        series = [[i.strftime("%Y-%m-%d"), r2(x, max(dec, 2))] for i, x in v[v.index >= last_d - pd.DateOffset(years=10)].items()]
+    return {"key": key, "name": name, "unit": unit, "dec": dec, "freq": freq, "typ": typ, "source": src,
+            "date": _label(last_d, freq), "value": r2(cur, max(dec, 2)), "prev": r2(prev, max(dec, 2)),
+            "tag": tag, "tone": tone, "dir": {"hawk": "금리↑", "dove": "금리↓"}.get(tone, "중립"),
+            "ref": ref, "impact": impact, "recent": recent, "bar": kind in ("diff", "mom") or freq == "Q",
+            "comment": f"{tag} · {ref}", "series": series}
 
 
 def build_macro() -> list:
     rows = []
-    for name, sid, kind, rule, unit in C.US_MACRO:
+    start = f"{TODAY.year - 11}-01-01"   # 10년 차트 + 전년비 계산용 1년
+    for spec in C.US_MACRO:
+        key, name, sid = spec[0], spec[1], spec[2]
         try:
-            s = fred(sid, "2018-01-01")
-            if sid in ("T10YIE", "T10Y2Y"):  # 일간 → 주간 끝값으로 압축
-                s = s.resample("W-FRI").last()
-            rows.append(_macro_row(name, s, kind, rule, unit, "FRED",
-                                   "Q" if sid.startswith("A191") else None))
+            raw = fred(sid, start)
+            it = _macro_item(spec, raw, "FRED")
+            it["next"] = _macro_next(key, raw if spec[3] in ("yoy", "mom") else None, spec[4], spec[8], spec[7])
+            rows.append(it)
         except Exception as e:  # noqa: BLE001
             ERRORS.append(f"{name}: {e}")
     try:
-        s = ecos("901Y009", "M", "0", "201801", TODAY.strftime("%Y%m"))
-        rows.append(_macro_row("韓 CPI (전년비)", s, "yoy", "up_hawk", "%", "한국은행 ECOS"))
+        s = ecos("901Y009", "M", "0", f"{TODAY.year - 11}01", TODAY.strftime("%Y%m"))
+        it = _macro_item(("KR_CPI", "韓 소비자물가 (전년비)", "", "yoy", "kr_infl", 0.1, 2.0, "%", 1, "M"), s, "한국은행 ECOS")
+        it["next"] = None
+        rows.append(it)
     except Exception as e:  # noqa: BLE001
         ERRORS.append(f"한국 CPI: {e}")
     try:
-        js = get("https://api.bcb.gov.br/dados/serie/bcdata.sgs.13522/dados/ultimos/20?formato=json").json()
+        js = get("https://api.bcb.gov.br/dados/serie/bcdata.sgs.13522/dados/ultimos/130?formato=json").json()
         s = pd.Series({datetime.strptime(d["data"], "%d/%m/%Y"): float(d["valor"]) for d in js}).sort_index()
-        rows.append(_macro_row("브라질 IPCA (12개월)", s, "level", "up_hawk", "%", "브라질 중앙은행"))
+        it = _macro_item(("BR_IPCA", "브라질 IPCA (12개월 누적)", "", "level", "br_infl", 0.1, 3.0, "%", 1, "M"), s, "브라질 중앙은행")
+        it["next"] = None
+        rows.append(it)
     except Exception as e:  # noqa: BLE001
         ERRORS.append(f"브라질 IPCA: {e}")
     return rows
+
+
+def macro_summary(rows: list) -> dict:
+    cnt = {k: sum(1 for r in rows if r.get("tone") == k) for k in ("hawk", "dove", "flat")}
+    lean = "hawk" if cnt["hawk"] > cnt["dove"] + 1 else "dove" if cnt["dove"] > cnt["hawk"] + 1 else "flat"
+    msg = {"hawk": "최근 지표는 전반적으로 <b>물가·경기 견조</b> 쪽 → 금리인하 기대가 약해지기 쉬운 환경(금리·달러 상승, 성장주 변동성 유의).",
+           "dove": "최근 지표는 전반적으로 <b>물가·경기 둔화</b> 쪽 → 금리인하 기대가 커지기 쉬운 환경(채권 우호, 경기민감주는 선별 접근).",
+           "flat": "지표 신호가 <b>엇갈리는</b> 상태 → 물가·고용 같은 핵심 발표가 예상치를 웃도는지·밑도는지에 따라 시장 반응이 갈릴 수 있음."}[lean]
+    upcoming = sorted([{"key": r["key"], "name": r["name"], **r["next"]} for r in rows if r.get("next")],
+                      key=lambda x: (x["date"], x["time"]))
+    return {**cnt, "lean": lean, "msg": msg, "upcoming": upcoming[:8]}
 
 
 # ── 수출 ─────────────────────────────────────────────────────
@@ -869,6 +1374,10 @@ def main() -> None:
             if key in prev:
                 data[key] = prev[key]
                 stale.append(key)
+    try:
+        data["macro_summary"] = macro_summary(data.get("macro") or [])
+    except Exception as e:  # noqa: BLE001
+        ERRORS.append(f"[macro_summary] {e}")
     data["stale"] = stale
     data["errors"] = ERRORS[:80]
     OUT.parent.mkdir(parents=True, exist_ok=True)
