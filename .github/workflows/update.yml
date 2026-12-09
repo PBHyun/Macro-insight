@@ -1,0 +1,51 @@
+name: 데이터 업데이트
+
+on:
+  schedule:
+    # GitHub cron은 UTC 기준. 실제 실행은 몇 분~수십 분 늦어질 수 있음
+    - cron: "40 23 * * 0-4"   # 한국시간 평일 08:40
+    - cron: "40 9 * * 1-5"    # 한국시간 평일 18:40
+  workflow_dispatch: {}        # Actions 탭에서 수동 실행 버튼
+  push:                        # 코드·설정이 바뀌면 바로 한 번 실행
+    branches: [main]
+    paths: ["scripts/**", "config/**", ".github/workflows/**", "requirements.txt"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 패키지 설치
+        run: pip install -r requirements.txt
+
+      - name: 데이터 수집
+        env:
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python scripts/fetch_data.py
+
+      - name: 변경분 커밋
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "변경 없음"
+          else
+            git commit -m "data: $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') KST"
+            git push
+          fi
