@@ -211,10 +211,10 @@ function lineChart(canvas,series,opt={}){
       scales:{x:{type:"category",ticks:{color:css("--ink3"),maxTicksLimit:6,maxRotation:0},grid:{display:false},border:{color:css("--line2")}},
         y:{ticks:{color:css("--ink3"),maxTicksLimit:5},grid:{color:css("--line")},border:{display:false},beginAtZero:!!opt.bar}}}});
 }
-function spark(vals,w=96,h=22){ if(!vals||vals.length<2) return ""; const v=vals.filter(x=>x!=null);
-  const mn=Math.min(...v),mx=Math.max(...v),r=mx-mn||1; const up=v[v.length-1]>=v[0];
+function spark(vals,w=96,h=22,dir=null){ if(!vals||vals.length<2) return ""; const v=vals.filter(x=>x!=null);
+  const mn=Math.min(...v),mx=Math.max(...v),r=mx-mn||1; const chg=dir!=null?dir:v[v.length-1]-v[0]; const col=chg>0?css("--up"):chg<0?css("--down"):css("--flat");
   const pts=v.map((x,i)=>`${(i/(v.length-1)*w).toFixed(1)},${(h-2-(x-mn)/r*(h-4)).toFixed(1)}`).join(" ");
-  return `<svg width="${w}" height="${h}" aria-hidden="true"><polyline fill="none" stroke="${up?css("--up"):css("--down")}" stroke-width="1.5" points="${pts}"/></svg>`; }
+  return `<svg width="${w}" height="${h}" aria-hidden="true"><polyline fill="none" stroke="${col}" stroke-width="1.5" points="${pts}"/></svg>`; }
 
 /* expandable rows: click → detail row with chart */
 function bindRows(root,getSeries,cols){
@@ -239,7 +239,7 @@ function retTable(items,mode,keyPrefix){
 /* ── renderers ── */
 function renderTicker(){ $("#ticker").innerHTML=(D.ticker||[]).map(t=>`<div class="tk"><div class="n">${esc(t.name)}</div>
   <div class="v num">${t.kind==="rate"?fmtRate(t.value)+"%":fmtVal(t.value)}</div>
-  <div class="c num ${cls(t.d1)}">${t.d1==null?"–":(t.d1>0?"▲ ":t.d1<0?"▼ ":"")+(t.kind==="rate"?Math.abs(t.d1).toFixed(1)+"bp":Math.abs(t.d1).toFixed(2)+"%")}</div>${spark(t.spark)}</div>`).join(""); }
+  <div class="c num ${cls(t.d1)}">${t.d1==null?"–":(t.d1>0?"▲ ":t.d1<0?"▼ ":"")+(t.kind==="rate"?Math.abs(t.d1).toFixed(1)+"bp":Math.abs(t.d1).toFixed(2)+"%")}</div>${spark(t.spark,96,22,t.d1)}</div>`).join(""); }
 
 function renderIssues(){ const cats=D.news||[];
   $("#issues-body").innerHTML=cats.length?cats.map(c=>`<div class="card"><h3>${esc(c.name)}</h3>${(c.clusters||[]).map(k=>`<div class="cl">
@@ -325,7 +325,7 @@ segBind("#macro-f",v=>{macroF=v;renderMacro()});
 function renderExports(){ const E=D.exports||{}; const it=E.items||[]; const root=$("#exports-body");
   $("#exports-sub").textContent=`관세청 품목별 수출 (단위: ${E.unit||"백만 달러"}). ${E.note||""} 행을 누르면 2년 월별 추이가 열립니다.`;
   root.innerHTML=it.length?`<table><thead><tr><th>품목</th><th class="hide-m">HS 코드</th><th>기준월</th><th>수출액</th><th>전년 동월비</th><th class="hide-m">추이(25개월)</th></tr></thead><tbody>`+
-    it.map((x,i)=>`<tr class="row" data-k="e${i}"><td><b>${esc(x.name)}</b></td><td class="muted hide-m">${esc(x.hs)}</td><td class="num muted">${esc(x.month)}</td><td class="num val">${fmtVal(x.value)}</td><td class="num">${fmtChg(x.yoy)}</td><td class="hide-m">${spark(x.series.map(p=>p[1]),120,22)}</td></tr>`).join("")+`</tbody></table>`
+    it.map((x,i)=>`<tr class="row" data-k="e${i}"><td><b>${esc(x.name)}</b></td><td class="muted hide-m">${esc(x.hs)}</td><td class="num muted">${esc(x.month)}</td><td class="num val">${fmtVal(x.value)}</td><td class="num">${fmtChg(x.yoy)}</td><td class="hide-m">${spark(x.series.map(p=>p[1]),120,22,x.yoy)}</td></tr>`).join("")+`</tbody></table>`
     :'<div class="muted">수출 데이터가 없습니다. README의 "공공데이터포털 인증키" 설정을 확인하세요.</div>';
   bindRows(root,k=>{const x=it[+k.slice(1)];return{series:[{label:x.name,points:x.series}],opt:{bar:true,unit:"백만$"}}},6);
 }
