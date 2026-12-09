@@ -47,7 +47,7 @@ def log(msg: str) -> None:
 
 def get(url: str, **kw) -> requests.Response:
     headers = {**UA, **kw.pop("headers", {})}
-    r = requests.get(url, headers=headers, timeout=kw.pop("timeout", 30), **kw)
+    r = requests.get(url, headers=headers, timeout=kw.pop("timeout", 20), **kw)
     r.raise_for_status()
     return r
 
@@ -161,6 +161,20 @@ def ecos(stat: str, cycle: str, item: str, start: str, end: str) -> pd.Series:
     return s.sort_index()
 
 
+def ecos_item_codes(stat: str) -> dict[str, str]:
+    """ECOS 통계표의 항목 이름 → 항목코드 (코드가 바뀌어도 이름으로 찾기 위함)."""
+    key = os.environ.get("ECOS_API_KEY")
+    if not key:
+        return {}
+    try:
+        js = get(f"https://ecos.bok.or.kr/api/StatisticItemList/{key}/json/kr/1/500/{stat}").json()
+        rows = js.get("StatisticItemList", {}).get("row", [])
+        return {re.sub(r"\s+", "", r.get("ITEM_NAME", "")): r.get("ITEM_CODE") for r in rows}
+    except Exception as e:  # noqa: BLE001
+        ERRORS.append(f"ECOS 항목목록 {stat}: {e}")
+        return {}
+
+
 def jgb() -> pd.DataFrame:
     base = "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/"
     frames = []
@@ -212,10 +226,14 @@ def build_rates() -> list:
     items = []
     start = (TODAY - timedelta(days=800)).strftime("%Y%m%d")
     end = TODAY.strftime("%Y%m%d")
+    names = ecos_item_codes("817Y002")
     for name, code in C.KR_RATES:
+        yrs = re.search(r"(\d+)년", name).group(1)
+        code = names.get(f"국고채({yrs}년)", code)
         try:
             s = ecos("817Y002", "D", code, start, end)
-            RATE_SERIES[{"010210000": "KR10Y"}.get(code, code)] = s
+            if yrs == "10":
+                RATE_SERIES["KR10Y"] = s
             items.append({"name": name, **stats(s, "bp"), "series": series_points(s, nd=3)})
         except Exception as e:  # noqa: BLE001
             ERRORS.append(f"{name}: {e}")
@@ -502,17 +520,22 @@ def kr_export_dates(start: date, end: date) -> list:
 
 
 def nasdaq_earnings(start: date, days: int = 14) -> list:
-    out = []
+    out, fails = [], 0
     for i in range(days):
         d = start + timedelta(days=i)
         if d.weekday() >= 5:
             continue
+        if fails >= 2:
+            ERRORS.append("나스닥 실적: 연속 실패로 나머지 날짜 건너뜀")
+            break
         try:
             js = get(f"https://api.nasdaq.com/api/calendar/earnings?date={d.isoformat()}",
-                     headers={"Accept": "application/json"}).json()
+                     headers={"Accept": "application/json"}, timeout=12).json()
             rows = (js.get("data") or {}).get("rows") or []
+            fails = 0
         except Exception as e:  # noqa: BLE001
             ERRORS.append(f"나스닥 실적 {d}: {e}")
+            fails += 1
             continue
         for r in rows:
             try:
@@ -741,7 +764,12 @@ def build_news() -> list:
 
 
 def clean(o):
-    """JSON에 NaN/inf가 섞이지 않도록 정리."""
+    """JSON에 NaN/inf·numpy 타입이 섞이지 않도록 정리."""
+    if hasattr(o, "item") and not isinstance(o, (list, dict, str)):
+        try:
+            o = o.item()
+        except Exception:  # noqa: BLE001
+            o = str(o)
     if isinstance(o, float):
         return None if (math.isnan(o) or math.isinf(o)) else o
     if isinstance(o, dict):
@@ -787,7 +815,7 @@ def main() -> None:
     data["stale"] = stale
     data["errors"] = ERRORS[:80]
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(clean(data), ensure_ascii=False, separators=(",", ":"), allow_nan=False), "utf-8")
+    OUT.write_text(json.dumps(clean(data), ensure_ascii=False, separators=(",", ":"), default=str), "utf-8")
     log(f"완료: {OUT} ({OUT.stat().st_size/1024:.0f} KB), 오류 {len(ERRORS)}건, 이전값 유지 {stale}")
     for e in ERRORS:
         log("  ! " + e)
