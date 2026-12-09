@@ -34,6 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "data" / "market.json"
 CAL_STORE = ROOT / "docs" / "data" / "calendar_store.json"
 KR_EVENTS = ROOT / "config" / "kr_events.json"
+FG_KR_STORE = ROOT / "docs" / "data" / "fg_kr_store.json"
 
 KST = timezone(timedelta(hours=9))
 NOW = datetime.now(KST)
@@ -371,12 +372,18 @@ def fred_release_dates() -> list:
         ERRORS.append("FRED_API_KEY 미설정 → 다음 발표일은 ForexFactory 2주치만 표시")
         return _REL
     try:
-        js = get("https://api.stlouisfed.org/fred/releases/dates",
-                 params={"api_key": key, "file_type": "json", "limit": 1000, "sort_order": "asc",
-                         "realtime_start": (TODAY - timedelta(days=7)).isoformat(),
-                         "realtime_end": (TODAY + timedelta(days=45)).isoformat(),
-                         "include_release_dates_with_no_data": "true"}).json()
-        _REL = [(x["date"], x.get("release_name", "")) for x in js.get("release_dates", [])]
+        off = 0
+        while off < 10000:   # 한 번에 최대 1000건 → 주간·일간 발표가 많아 여러 쪽으로 나눠 받음
+            js = get("https://api.stlouisfed.org/fred/releases/dates",
+                     params={"api_key": key, "file_type": "json", "limit": 1000, "offset": off, "sort_order": "asc",
+                             "realtime_start": (TODAY - timedelta(days=7)).isoformat(),
+                             "realtime_end": (TODAY + timedelta(days=45)).isoformat(),
+                             "include_release_dates_with_no_data": "true"}).json()
+            rows = js.get("release_dates", [])
+            _REL += [(x["date"], x.get("release_name", "")) for x in rows]
+            if len(rows) < 1000:
+                break
+            off += 1000
     except Exception as e:  # noqa: BLE001
         ERRORS.append(f"FRED 발표 일정: {e}")
     return _REL
@@ -626,7 +633,17 @@ def _stockhub_kr() -> dict:
     pts = {pd.Timestamp(x["date"][:10]): float(x["kr"]) for x in hist if x.get("kr") is not None}
     if cur.get("score") is not None:
         pts[pd.Timestamp(str(cur.get("timestamp") or TODAY.isoformat())[:10])] = float(cur["score"])
-    s = pd.Series(pts).sort_index()
+    # StockHub 이력은 최근 30일 정도만 주므로 매 실행 값을 따로 쌓아 장기 차트를 만듦
+    store = {}
+    if FG_KR_STORE.exists():
+        try:
+            store = json.loads(FG_KR_STORE.read_text("utf-8"))
+        except Exception:  # noqa: BLE001
+            store = {}
+    for d, v in pts.items():
+        store[d.strftime("%Y-%m-%d")] = round(v, 1)
+    FG_KR_STORE.write_text(json.dumps(dict(sorted(store.items())), separators=(",", ":")), "utf-8")
+    s = pd.Series({pd.Timestamp(k): float(v) for k, v in store.items()}).sort_index()
     if len(s) < 5:
         raise RuntimeError("StockHub 이력 부족")
     comps = []
@@ -636,7 +653,7 @@ def _stockhub_kr() -> dict:
         val = v.get("score", v.get("value")) if isinstance(v, dict) else v
         if isinstance(val, (int, float)):
             comps.append({"name": KR_FG_NAMES.get(str(k).lower(), str(k)), "value": r2(val, 0)})
-    return _fg_pack(s, "韓 공포·탐욕 지수", "StockHub 한국 공포탐욕지수", "StockHub", components=comps)
+    return _fg_pack(s, "韓 공포·탐욕 지수", f"StockHub 한국 공포탐욕지수 (이력 {s.index[0]:%y.%m.%d}~ 누적 중)" if len(s) < 400 else "StockHub 한국 공포탐욕지수", "StockHub", components=comps)
 
 
 def kr_fear_greed() -> dict:
@@ -1187,7 +1204,9 @@ def build_macro() -> list:
     except Exception as e:  # noqa: BLE001
         ERRORS.append(f"한국 CPI: {e}")
     try:
-        js = get("https://api.bcb.gov.br/dados/serie/bcdata.sgs.13522/dados/ultimos/130?formato=json").json()
+        js = get("https://api.bcb.gov.br/dados/serie/bcdata.sgs.13522/dados",   # 'ultimos'는 최대 20건이라 기간으로 조회
+                 params={"formato": "json", "dataInicial": (TODAY - timedelta(days=3600)).strftime("%d/%m/%Y"),
+                         "dataFinal": TODAY.strftime("%d/%m/%Y")}).json()
         s = pd.Series({datetime.strptime(d["data"], "%d/%m/%Y"): float(d["valor"]) for d in js}).sort_index()
         it = _macro_item(("BR_IPCA", "브라질 IPCA (12개월 누적)", "", "level", "br_infl", 0.1, 3.0, "%", 1, "M"), s, "브라질 중앙은행")
         it["next"] = None
