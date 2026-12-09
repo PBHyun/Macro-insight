@@ -695,7 +695,7 @@ def build_macro() -> list:
     except Exception as e:  # noqa: BLE001
         ERRORS.append(f"한국 CPI: {e}")
     try:
-        js = get("https://api.bcb.gov.br/dados/serie/bcdata.sgs.13522/dados/ultimos/36?formato=json").json()
+        js = get("https://api.bcb.gov.br/dados/serie/bcdata.sgs.13522/dados/ultimos/20?formato=json").json()
         s = pd.Series({datetime.strptime(d["data"], "%d/%m/%Y"): float(d["valor"]) for d in js}).sort_index()
         rows.append(_macro_row("브라질 IPCA (12개월)", s, "level", "up_hawk", "%", "브라질 중앙은행"))
     except Exception as e:  # noqa: BLE001
