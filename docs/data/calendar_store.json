@@ -1,1 +1,112 @@
-{}
+{
+"2026-12-07|유로|ECB President-Designate Hernandez de Cos Speaks": {
+"date": "2026-12-07",
+"time": "22:30",
+"country": "유로",
+"title": "ECB President-Designate Hernandez de Cos Speaks",
+"impact": "High",
+"forecast": null,
+"previous": null,
+"actual": null
+},
+"2026-12-08|미국|Treasury Sec Bessent Speaks": {
+"date": "2026-12-08",
+"time": "23:30",
+"country": "미국",
+"title": "Treasury Sec Bessent Speaks",
+"impact": "Medium",
+"forecast": null,
+"previous": null,
+"actual": null
+},
+"2026-12-10|미국|FOMC 기준금리 결정 (Federal Funds Rate)": {
+"date": "2026-12-10",
+"time": "04:00",
+"country": "미국",
+"title": "FOMC 기준금리 결정 (Federal Funds Rate)",
+"impact": "High",
+"forecast": "4.25%",
+"previous": "4.00%",
+"actual": null
+},
+"2026-12-10|미국|FOMC Economic Projections": {
+"date": "2026-12-10",
+"time": "04:00",
+"country": "미국",
+"title": "FOMC Economic Projections",
+"impact": "High",
+"forecast": null,
+"previous": null,
+"actual": null
+},
+"2026-12-10|미국|FOMC 성명 (FOMC Statement)": {
+"date": "2026-12-10",
+"time": "04:00",
+"country": "미국",
+"title": "FOMC 성명 (FOMC Statement)",
+"impact": "High",
+"forecast": null,
+"previous": null,
+"actual": null
+},
+"2026-12-10|미국|FOMC 기자회견 (FOMC Press Conference)": {
+"date": "2026-12-10",
+"time": "04:30",
+"country": "미국",
+"title": "FOMC 기자회견 (FOMC Press Conference)",
+"impact": "High",
+"forecast": null,
+"previous": null,
+"actual": null
+},
+"2026-12-10|미국|근원 CPI (Core CPI m/m)": {
+"date": "2026-12-10",
+"time": "22:30",
+"country": "미국",
+"title": "근원 CPI (Core CPI m/m)",
+"impact": "High",
+"forecast": "0.2%",
+"previous": "0.3%",
+"actual": null
+},
+"2026-12-10|미국|근원 CPI (Core CPI y/y)": {
+"date": "2026-12-10",
+"time": "22:30",
+"country": "미국",
+"title": "근원 CPI (Core CPI y/y)",
+"impact": "High",
+"forecast": "2.9%",
+"previous": "2.6%",
+"actual": null
+},
+"2026-12-10|미국|소비자물가(CPI) (CPI m/m)": {
+"date": "2026-12-10",
+"time": "22:30",
+"country": "미국",
+"title": "소비자물가(CPI) (CPI m/m)",
+"impact": "High",
+"forecast": "-0.1%",
+"previous": "0.4%",
+"actual": null
+},
+"2026-12-10|미국|소비자물가(CPI) (CPI y/y)": {
+"date": "2026-12-10",
+"time": "22:30",
+"country": "미국",
+"title": "소비자물가(CPI) (CPI y/y)",
+"impact": "High",
+"forecast": "3.7%",
+"previous": "3.7%",
+"actual": null
+},
+"2026-12-12|미국|FOMC Member Waller Speaks": {
+"date": "2026-12-12",
+"time": "04:00",
+"country": "미국",
+"title": "FOMC Member Waller Speaks",
+"impact": "Medium",
+"forecast": null,
+"previous": null,
+"actual": null
+}
+}
