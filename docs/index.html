@@ -228,6 +228,24 @@ tr.detail td{padding:6px 8px 12px;background:var(--panel2)}
 @media (max-width:760px){.sgrid{grid-template-columns:1fr}.mgrid{grid-template-columns:1fr}.wcal{grid-template-columns:1fr!important}.st4{grid-template-columns:repeat(2,1fr)}}
 
 footer{max-width:1360px;margin:0 auto;padding:0 20px 40px;color:var(--ink3);font-size:11.5px;line-height:1.6}
+
+/* ── 가독성 개선 (12/10): 회색 밝게·글씨 키움·조금 굵게 ── */
+:root{--ink2:#c0c9d4;--ink3:#97a3b1}
+html[data-theme=light]{--ink2:#3f4a57;--ink3:#5f6b79}
+body{font-size:15px;font-weight:500}
+.sub,.stamp,.btn,.seg button,.banner{font-size:14px}
+nav a{font-size:15px}
+th{font-size:13px;color:var(--ink2)}
+table{font-size:14px}
+.card h3 small,.muted,.cl .m,.ev .ct,.ev .fc,.tk .n,.hist span,.gl,.day .d small{font-size:12.5px}
+.pill,.cnt,.tg{font-size:12px}
+.mc .body{font-size:13.5px}.mc .mtop small,.mc .rc{font-size:12.5px}
+.stbl td,.stbl th,.htbl td,.htbl th,.dtbl td,.dtbl th{font-size:13.5px}
+.ce{font-size:13px}.ce .tm{font-size:12.5px}.dcol .gh{font-size:12px}
+.chip{font-size:13px}.upc{font-size:13px}
+.st4 span{font-size:12px}.st4 b{font-size:14px}
+.cmp{font-size:13px}
+@media (max-width:760px){body{font-size:15px}.mgrid{grid-template-columns:1fr}.wcal{grid-template-columns:1fr!important}}
 </style>
 </head>
 <body>
