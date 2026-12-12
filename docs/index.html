@@ -432,7 +432,8 @@ main section:not(#home) h2{font-size:25px;letter-spacing:-.8px}
   <section id="exports"><h2>품목별 수출</h2><div class="sub" id="exports-sub"></div><div class="card"><div class="tw" id="exports-body"></div></div></section>
 <section id="brazil">
 <div class="eyebrow">BRAZIL · NTN-F</div><h2>브라질 국채 2037</h2>
-<p class="sub">2037.01.01 만기 · 헤알화 고정금리 반기 이표채 · 브라질 국고청의 오전 매수 기준입니다. 국내 증권사 거래 호가와 차이가 있습니다.</p>
+<p class="sub">2037.01.01 만기 · 헤알화 고정금리 반기 이표채 · 예상 매수수익률은 스프레드를 반영한 연율 추정치입니다. 실제 거래 전 증권사 호가를 확인하세요.</p>
+<details class="sub"><summary>수익률 산정 기준과 참고가격</summary>브라질 국고청의 오전 매수수익률에서 가정한 스프레드 <span id="brSpread"></span>를 차감합니다. 과거 차트에도 같은 가정을 적용했습니다. 1좌 참고가격은 조정 전 국고청 가격입니다.</details>
 <div id="brCards" class="metrics"></div>
 <div class="card"><h3 id="brTitle">지표를 선택하면 최근 1년 추이가 열립니다.</h3><div class="chartbox"><canvas id="brPlot"></canvas></div></div>
 <div class="grid g2 brLower"><div class="card"><h3>원화 수익률 계산</h3><p>같은 기간의 가정값을 입력하세요. 헤알당 원화가 하락하면 음수로 입력합니다.</p>
@@ -814,13 +815,16 @@ function renderConditions(){
 }
 
 const STYLE_NAMES={SPY:"미국 대형주",IWF:"대형 성장",IWD:"대형 가치",IWM:"소형주",RSP:"동일가중",SPHB:"고베타",SPLV:"저변동성",QUAL:"퀄리티"};
-const brNames={yield:"2037년물 매수 수익률",price:"채권 1좌 매수가",selic:"Selic 목표금리","BRL=X":"달러당 헤알",krw:"헤알당 원화"};
+const brSpreadPP=1.60;
+const brNames={yield:"2037년물 예상 매수수익률",price:"국고청 1좌 참고가격",selic:"Selic 목표금리","BRL=X":"달러당 헤알",krw:"헤알당 원화"};
 function marketAge(date,days=7){return !date||Date.now()-Date.parse(date)>days*86400000}
 function brRows(){
  const fx=D.fx?.find(x=>x.name==="원/헤알");
  return Object.entries(brNames).map(([key,name])=>{
  const row=key==="krw"?{s:fx?.series,fallback:D.stale?.includes("fx")}:D.research?.[key];
- const series=row?.s||[],[date,v]=series.at(-1)||[],unit=({price:" BRL",krw:"원","BRL=X":" BRL"})[key]||"%";
+ const raw=row?.s||[];
+ const series=key==="yield"?raw.filter(p=>Number.isFinite(p[1])).map(([d,y])=>[d,Number((y-brSpreadPP).toFixed(6))]):raw;
+ const [date,v]=series.at(-1)||[],unit=({price:" BRL",krw:"원","BRL=X":" BRL"})[key]||"%";
  const base=series.filter(p=>Date.parse(p[0])<=Date.parse(date)-30*86400000).at(-1)?.[1];
  const change=!base?"—":unit==="%"?fmtChg((v-base)*100,"bp")+"bp":fmtChg((v/base-1)*100);
  return {key,name,series,date,v,unit,change,warn:row?.fallback?"이전 수집값":marketAge(date)?"기준일 확인":""};
@@ -828,13 +832,14 @@ function brRows(){
 }
 let brSelection=0;
 function renderBrazil(){
+ $("#brSpread").textContent=brSpreadPP.toFixed(2)+"%p";
  const rows=brRows(),ipca=D.macro?.find(m=>m.key==="BR_IPCA");
  $("#brCards").innerHTML=rows.map((r,i)=>`<button class="card metric" data-br="${i}" ${r.date?"":"disabled"}><strong>${r.name}</strong><div class="fig num"><b>${r.date?r.v.toFixed(r.key==="BRL=X"?4:2)+r.unit:"자료 미수신"}</b></div><div class="delta">30일 변화 ${r.change}</div><small>${esc(r.date)} ${r.date?r.warn:""}</small></button>`).join("")+
  `<a class="card metric" href="${ipca?'#macro/mc_'+D.macro.indexOf(ipca):'https://www.ibge.gov.br/estatisticas/economicas/precos-e-custos/9256-indice-nacional-de-precos-ao-consumidor-amplo.html'}"><strong>브라질 물가 · IPCA ↗</strong><div class="fig num"><b>${ipca?esc(ipca.value)+"%":"자료 미수신"}</b></div><small>12개월 누적 · ${esc(ipca?.date)}</small></a>`;
  const draw=i=>{
  const r=rows[i];if(!r?.date)return;
  $("#brCards").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.br===i)));
- $("#brTitle").textContent=r.name+" · "+(i<2?"Tesouro Direto":i===2?"브라질 중앙은행":"Yahoo Finance")+" · "+r.date;
+ $("#brTitle").textContent=r.name+" · "+(i===0?"국고청 자료 기반 추정":i===1?"Tesouro Direto":i===2?"브라질 중앙은행":"Yahoo Finance")+" · "+r.date;
  const points=r.series.filter(p=>Date.parse(p[0])>=Date.parse(r.date)-365*86400000);
  if(typeof Chart!=="undefined")lineChart($("#brPlot"),[{label:r.name,points}],{unit:r.unit});
  else $("#brTitle").textContent+=" · 차트를 불러오지 못했습니다";
@@ -894,7 +899,7 @@ function renderHistory(){
  const stamps=(D.history||[]).filter(x=>/^\d{8}-\d{6}$/.test(x));
  const select=$("#snap");
  select.innerHTML=stamps.map(t=>'<option value="'+t+'">'+t.slice(0,4)+'.'+t.slice(4,6)+'.'+t.slice(6,8)+' '+t.slice(9,11)+':'+t.slice(11,13)+' KST</option>').join("");
- const list=[...Object.entries(brNames).filter(([k])=>k!=="krw"),...Object.entries(STYLE_NAMES),...CONDITIONS.map(([k,n])=>[k,n])];
+ const list=[...Object.entries(brNames).filter(([k])=>k!=="krw").map(([k,n])=>[k,k==="yield"?"2037년물 국고청 원자료":n]),...Object.entries(STYLE_NAMES),...CONDITIONS.map(([k,n])=>[k,n])];
  const missing=[],old=[];
  for(const [code,name] of list){
  const v=D.research?.[code]||D.conditions?.[code],date=(v?.s||v?.series)?.at(-1)?.[0];
