@@ -317,6 +317,22 @@ button.entry{width:100%;text-align:left;color:inherit;background:none;font-famil
  .periods button{font-size:12px}
 }
 @media(max-height:560px){header{position:relative}}
+
+#pulse{border:1px solid var(--line);background:var(--panel);border-radius:14px;margin:0 0 20px;overflow:hidden}
+.pulsehead{display:flex;justify-content:space-between;align-items:center;background:#142f4d;color:white;padding:13px 18px;font-size:16px}
+.pulsehead a{font-size:14px;text-decoration:none}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line)}
+.metric{background:var(--panel);padding:16px;text-decoration:none;overflow-wrap:anywhere}
+a.metric:hover{background:var(--panel2)}
+.fig{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;font-size:23px;margin:9px 0 4px}
+.metric small,.delta,.metric p,.metric a{color:var(--ink2);font-size:13px}
+.metric small strong{color:var(--accent)}
+#conditionList{gap:12px;background:none;margin-bottom:18px}
+.metric:target,.metric.focused{outline:2px solid var(--accent);outline-offset:-2px}
+#rates h3{margin:22px 0 8px}
+.creditlinks{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:12px}
+@media(max-width:1050px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#conditionList{grid-template-columns:1fr}#pulse .metric{padding:12px;font-size:13px}#pulse svg{display:none}.fig{font-size:20px}}
 </style>
 </head>
 <body>
@@ -333,7 +349,11 @@ button.entry{width:100%;text-align:left;color:inherit;background:none;font-famil
 <main id="main">
   <div id="banners"></div>
   <section id="home"></section><section id="issues"><h2>주요 이슈</h2><div class="sub">구글 뉴스 최근 24시간 기사를 제목 유사도로 묶어, 보도한 언론사 수가 많은 순으로 정렬했습니다.</div><div class="grid g2" id="issues-body"></div></section>
-  <section id="rates"><h2>금리</h2><div class="sub">변화폭은 bp(0.01%p) 단위입니다. 행을 누르면 1년 차트가 열립니다.</div><div class="grid" id="rates-body"></div></section>
+  <section id="rates"><h2>금리</h2><div class="sub">변화폭은 bp(0.01%p) 단위입니다. 행을 누르면 1년 차트가 열립니다.</div><a href="#rates/c0">기준금리·실질금리·신용시장 보기 ↓</a><div class="grid" style="margin-top:12px" id="rates-body"></div>
+<h3>정책금리와 금융여건</h3><div class="sub">최근 약 3개월 추이 · 30일 전이 휴일이면 그 직전 관측값과 비교합니다. 100bp는 1%p입니다.</div>
+<div class="metrics" id="conditionList"></div>
+<h3>미국 회사채 스프레드</h3><div class="sub">미국 국채 대비 추가 수익률을 옵션 효과까지 조정한 지표입니다. FRED에서 원문 차트를 확인하세요.</div>
+<div class="creditlinks"><a href="https://fred.stlouisfed.org/series/BAMLH0A0HYM2" target="_blank" rel="noopener">하이일드 OAS ↗</a><a href="https://fred.stlouisfed.org/series/BAMLC0A0CM" target="_blank" rel="noopener">투자등급 OAS ↗</a></div></section>
   <section id="fx"><h2>환율</h2><div class="sub">원/헤알 = 원/달러 ÷ 달러/헤알 교차환율. 행을 누르면 1년 차트가 열립니다.</div><div class="card"><div class="tw" id="fx-body"></div></div></section>
   <section id="assets"><h2>주식 · 원자재 · 코인</h2><div class="sub">금·원유 등 원자재는 근월물 선물 기준. 행을 누르면 1년 차트가 열립니다.</div><div class="grid" id="assets-body"></div></section>
   <section id="sectors"><div class="eyebrow">Sectors</div><h2>섹터별 강세</h2><div class="sub">대표 섹터 ETF 수익률 · 기간 제목을 누르면 정렬 · 섹터를 누르면 구성 상위 5종목과 기준 지수 대비 추이(시작=100)</div>
@@ -380,6 +400,12 @@ function route(){
  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===ok));
  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.id===ok));
  window.scrollTo(0,0);
+ document.querySelectorAll(".metric.focused").forEach(el=>el.classList.remove("focused"));
+ if(ok==="rates"&&/^c[0-9]$/.test(key)){
+ const box=document.getElementById(key);
+ if(box){box.classList.add("focused");box.scrollIntoView({block:"center"});}
+ return;
+ }
  if(!D||!key||!/^([fe]?\d+(_\d+)?|mc_\d+)$/.test(key))return;
  if(ok==="macro")$("#macro-f button").click();
  const el=ok==="macro"?document.getElementById(key):document.querySelector('#'+ok+' tr[data-k="'+key+'"]');
@@ -659,6 +685,39 @@ function renderExports(){ const E=D.exports||{}; const it=E.items||[]; const roo
 }
 
 
+const CONDITIONS=[
+ ["DFII10","미국 10년 실질금리","%","미국 물가연동국채의 실질 수익률입니다. 명목금리와 구분해서 보세요."],
+ ["T10Y2Y","미국 10년 − 2년","bp","장기금리에서 단기금리를 뺀 값입니다. 음수이면 단기금리가 더 높습니다."],
+ ["KRCREDIT","국내 회사채 스프레드","bp","AA− 회사채 3년과 국고채 3년의 같은 날 금리 차이입니다. 확대되면 기업의 상대 조달비용이 커집니다."],
+ ["NFCI","미국 금융여건","지수","시카고 연은의 주간 지수입니다. 0보다 높으면 역사적 평균보다 긴축적이고 낮으면 완화적입니다."],
+ ["KRBASE","한국 기준금리","%","한국은행 금융통화위원회가 정하는 정책금리입니다."],
+ ["DFEDTARL","미국 기준금리 하단","%","연방기금금리 목표 범위의 하한입니다."],
+ ["DFEDTARU","미국 기준금리 상단","%","연방기금금리 목표 범위의 상한입니다."],
+ ["DGS3MO","미국 국채 3개월","%","미국 단기 국채의 연율 환산 수익률입니다."],
+ ["DGS2","미국 국채 2년","%","단기 통화정책 전망에 민감한 만기입니다."],
+ ["T10Y3M","미국 10년 − 3개월","bp","10년물과 3개월물의 금리 차이입니다. 장단기 금리의 상대적 위치를 보여줍니다."]
+];
+function conditionCard(i,brief){
+ const [code,title,unit,desc]=CONDITIONS[i], row=D.conditions?.[code];
+ const arr=(row?.series||[]).filter(p=>Number.isFinite(p[1]));
+ const [date,v]=arr.at(-1)||[],isKR=code.startsWith("KR"),nf=code==="NFCI";
+ const source=isKR?"한국은행 ECOS"+(i===2?" · 계산":""):"FRED · "+code;
+ const href=isKR?"https://ecos.bok.or.kr/":"https://fred.stlouisfed.org/series/"+code;
+ const month=arr.filter(p=>Date.parse(p[0])<=Date.parse(date)-30*86400000).at(-1);
+ const delta=month?(v-month[1])*(unit==="%"?100:1):null;
+ const warn=row?.fallback?"직전 수집값":Date.now()-Date.parse(date)>(nf?15:7)*86400000?"기준일 확인":"";
+ const info=v==null?'<p>자료 미수신</p>':'<div class="fig num"><b>'+v.toFixed(unit==="bp"?1:2)+(nf?"":unit)+'</b>'+spark(arr.slice(nf?-14:-65).map(p=>p[1]),78,28)+'</div>'+
+ '<div class="delta">30일 전 대비 '+(delta===null?"—":(delta>0?"+":"")+delta.toFixed(nf?2:1)+(nf?"p":"bp"))+'</div><small>'+esc(date)+(warn?' · <strong>'+warn+'</strong>':'')+'</small>';
+ const top='<strong>'+title+'</strong>'+info;
+ if(brief)return '<a class="metric" href="#rates/c'+i+'">'+top+'</a>';
+ return '<div class="card metric" id="c'+i+'">'+top+'<p>'+desc+'</p><a target="_blank" rel="noopener" href="'+href+'">'+source+' ↗</a></div>';
+}
+function renderConditions(){
+ $("#pulse").hidden=!D.conditions;
+ $("#pulse").innerHTML='<div class="pulsehead"><b>금리와 신용시장</b><a href="#rates/c0">전체 지표 ›</a></div><div class="metrics">'+CONDITIONS.slice(0,4).map((_,i)=>conditionCard(i,true)).join("")+'</div>';
+ $("#conditionList").innerHTML=CONDITIONS.map((_,i)=>conditionCard(i,false)).join("");
+}
+
 function renderHome(){
  const records=TABS.map(([id,name])=>({id,name}));
  const add=(id,x,key,alias="",source="")=>records.push({id,name:x.name,key,alias,source,x});
@@ -668,6 +727,7 @@ function renderHome(){
  (D.exports?.items||[]).forEach((x,i)=>add("exports",x,"e"+i,"수출"));
  (D.sentiment||[]).forEach(x=>add("sentiment",x,null,"심리"));
  for(const mk of ["us","kr"])(D.sectors?.[mk]?.items||[]).forEach(x=>add("sectors",x,null,x.ticker+" 섹터 "+(mk==="us"?"미국":"한국")));
+ CONDITIONS.forEach(([code,name],i)=>add("rates",{name},"c"+i,code+" "+["실질금리 TIPS","장단기 금리차","신용스프레드 AA-","금융환경","한은","연준","연준","미국채","미국채","장단기 금리차"][i]));
  const url=r=>"#"+r.id+(r.key?"/"+r.key:"");
  const items=["코스피","S&P 500","원/달러","국고 10년","美 10년","원/헤알"].map(n=>records.find(r=>r.name===n));
  const nowKR=new Date(Date.now()+32400000).toISOString(),today=nowKR.slice(0,10);
@@ -678,7 +738,7 @@ function renderHome(){
  if(!r)return '<div class="card">자료 없음 · '+["코스피","S&P 500","원/달러","국고 10년","美 10년","원/헤알"][i]+'</div>';
  const x=r.x,b=r.id==="rates";
  return '<a class="card quote" href="'+url(r)+'"><strong>'+esc(r.name)+' ›</strong><b class="num">'+(x.value==null?"–":b?fmtRate(x.value)+"%":x.value.toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:2})+(r.id==="fx"?"원":""))+'</b>'+fmtChg(x.d1,b?"bp":"pct")+(b&&x.d1!=null?"bp":"")+'<small>'+esc(x.date)+' · '+esc(r.source)+'</small></a>';
- }).join("")+'</div><div class="grid g2"><div class="card"><h3><a href="#calendar">다가오는 일정 ›</a></h3>'+
+ }).join("")+'</div><div id="pulse"></div><div class="grid g2"><div class="card"><h3><a href="#calendar">다가오는 일정 ›</a></h3>'+
  (events.map((e,i)=>'<button class="entry" data-event="'+i+'"><small>'+esc(e.date.slice(5))+' '+esc(e.time)+' KST · '+esc(e.country)+'</small>'+esc(e.title)+'</button>').join("")||"등록된 일정이 없습니다.")+'</div><div class="card"><h3><a href="#issues">분야별 주요 보도 ›</a></h3>'+
  (news.map(k=>'<a class="entry" target="_blank" rel="noopener" href="'+esc(k.link)+'"><small>'+esc(k.cat)+' · '+esc(k.latest)+'</small>'+esc(k.title)+'</a>').join("")||"보도 자료가 없습니다.")+'</div></div>';
  $("#home").querySelectorAll("[data-event]").forEach(b=>b.onclick=()=>calDetail(events[+b.dataset.event]));
@@ -699,7 +759,7 @@ function renderAll(){ if(!D) return;
   let b=""; if(Date.now()-t.getTime()>72*3600000)b+=`<div class="banner err">마지막 수집 후 72시간이 지났습니다. 각 지표의 기준일을 확인해 주세요.</div>`; if(D.sample) b+=`<div class="banner">⚠ 지금 보이는 숫자는 <b>화면 확인용 샘플 데이터</b>입니다. GitHub Actions가 처음 실행되면 실제 시세로 바뀝니다.</div>`;
   if((D.stale||[]).length) b+=`<div class="banner err">일부 섹션(${D.stale.join(", ")})은 이번 수집에 실패해 직전 값을 표시 중입니다.</div>`;
   $("#banners").innerHTML=b;
-  [renderHome,renderIssues,renderRates,renderFx,renderAssets,setupPeriods,renderSectors,renderSentiment,renderCalendar,renderMacro,renderExports].forEach(f=>{try{f()}catch(e){console.error(f.name,e)}});
+  [renderHome,renderConditions,renderIssues,renderRates,renderFx,renderAssets,setupPeriods,renderSectors,renderSentiment,renderCalendar,renderMacro,renderExports].forEach(f=>{try{f()}catch(e){console.error(f.name,e)}});
   $("#foot").innerHTML=`데이터: 한국은행 ECOS · FRED(St. Louis Fed, 지표·발표 일정) · Yahoo Finance · 일본 재무성 · 브라질 국고청(Tesouro Direto)·중앙은행 · 관세청(공공데이터포털) · ForexFactory(예상치) · Nasdaq(美 실적) · KRX KIND(국내 실적) · CNN · StockHub · alternative.me · Google News · 네이버 증권(ETF 구성)<br>
   하루 2회(08:40, 18:40 KST) 자동 갱신. 개인 참고용이며 투자 권유가 아닙니다. 시세는 지연·오류가 있을 수 있습니다.${(D.errors||[]).length?`<details style="margin-top:6px"><summary>수집 로그 (${D.errors.length}건)</summary>${D.errors.map(esc).join("<br>")}</details>`:""}`;
 }
