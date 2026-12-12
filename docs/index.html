@@ -676,10 +676,19 @@ function calDetail(e){ const C=D.calendar||{}; const m=e.mkey&&(D.macro||[]).fin
 segBind("#macro-f",v=>{macroF=v;renderMacro()}); segBind("#macro-y",v=>{macroY=+v;renderMacro()}); segBind("#sent-y",v=>{sentY=+v;renderSentiment()});
 $("#modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); }); document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeModal(); });
 
+function restoreMissingExports(){
+ if(D.sample||!D.exports?.items||Date.now()>Date.parse("2027-01-01T00:00:00+09:00"))return;
+ const backup=[{"name":"반도체","hs":"8542, 8541","month":"2026-11","value":46118,"yoy":221.25,"series":[["2024-11",10732],["2024-12",11960],["2025-01",8552],["2025-02",8382],["2025-03",10736],["2025-04",10099],["2025-05",11862],["2025-06",12516],["2025-07",12563],["2025-08",12871],["2025-09",13932],["2025-10",13464],["2025-11",14356],["2025-12",17042],["2026-01",16732],["2026-02",19745],["2026-03",25202],["2026-04",25545],["2026-05",29752],["2026-06",33911],["2026-07",33102],["2026-08",38609],["2026-09",43602],["2026-10",40416],["2026-11",46118]]},{"name":"자동차","hs":"8703","month":"2026-11","value":5885,"yoy":-2.62,"series":[["2024-11",5450],["2024-12",5834],["2025-01",4829],["2025-02",5849],["2025-03",6012],["2025-04",6298],["2025-05",5940],["2025-06",5996],["2025-07",5493],["2025-08",5213],["2025-09",6042],["2025-10",5246],["2025-11",6044],["2025-12",5588],["2026-01",5743],["2026-02",4503],["2026-03",6077],["2026-04",5841],["2026-05",5480],["2026-06",6355],["2026-07",5934],["2026-08",3642],["2026-09",5705],["2026-10",6101],["2026-11",5885]]}];
+ for(const item of backup){
+   if(!D.exports.items.some(x=>x.name===item.name)&&(D.errors||[]).some(e=>e.startsWith("수출 "+item.name+":")))
+     D.exports.items.push({...item,cached:true});
+ }
+ D.exports.items.sort((a,b)=>b.value-a.value);
+}
 function renderExports(){ const E=D.exports||{}; const it=E.items||[]; const root=$("#exports-body");
-  $("#exports-sub").textContent=`관세청 품목별 수출 (단위: ${E.unit||"백만 달러"}). ${E.note||""} 행을 누르면 2년 월별 추이가 열립니다.`;
+  $("#exports-sub").textContent=(it.some(x=>x.cached)?"일부 품목의 수집이 지연돼 12월 11일에 저장한 값을 표시합니다. ":"")+`관세청 품목별 수출 (단위: ${E.unit||"백만 달러"}). ${E.note||""} 행을 누르면 2년 월별 추이가 열립니다.`;
   root.innerHTML=it.length?`<table><thead><tr><th>품목</th><th class="hide-m">HS 코드</th><th>기준월</th><th>수출액</th><th>전년 동월비</th><th class="hide-m">추이(25개월)</th></tr></thead><tbody>`+
-    it.map((x,i)=>`<tr class="row" data-k="e${i}"><td><b>${esc(x.name)}</b></td><td class="muted hide-m">${esc(x.hs)}</td><td class="num muted">${esc(x.month)}</td><td class="num val">${fmtVal(x.value)}</td><td class="num">${fmtChg(x.yoy)}</td><td class="hide-m">${spark(x.series.map(p=>p[1]),120,22,x.yoy)}</td></tr>`).join("")+`</tbody></table>`
+    it.map((x,i)=>`<tr class="row" data-k="e${i}"><td><b>${esc(x.name)}</b>${x.cached?"<br><small>12/11 보관값</small>":""}</td><td class="muted hide-m">${esc(x.hs)}</td><td class="num muted">${esc(x.month)}</td><td class="num val">${fmtVal(x.value)}</td><td class="num">${fmtChg(x.yoy)}</td><td class="hide-m">${spark(x.series.map(p=>p[1]),120,22,x.yoy)}</td></tr>`).join("")+`</tbody></table>`
     :'<div class="muted">수출 데이터가 없습니다. README의 "공공데이터포털 인증키" 설정을 확인하세요.</div>';
   bindRows(root,k=>{const x=it[+k.slice(1)];return{series:[{label:x.name,points:x.series}],opt:{bar:true,unit:"백만$"}}},6);
 }
@@ -759,7 +768,7 @@ function renderAll(){ if(!D) return;
   let b=""; if(Date.now()-t.getTime()>72*3600000)b+=`<div class="banner err">마지막 수집 후 72시간이 지났습니다. 각 지표의 기준일을 확인해 주세요.</div>`; if(D.sample) b+=`<div class="banner">⚠ 지금 보이는 숫자는 <b>화면 확인용 샘플 데이터</b>입니다. GitHub Actions가 처음 실행되면 실제 시세로 바뀝니다.</div>`;
   if((D.stale||[]).length) b+=`<div class="banner err">일부 섹션(${D.stale.join(", ")})은 이번 수집에 실패해 직전 값을 표시 중입니다.</div>`;
   $("#banners").innerHTML=b;
-  [renderHome,renderConditions,renderIssues,renderRates,renderFx,renderAssets,setupPeriods,renderSectors,renderSentiment,renderCalendar,renderMacro,renderExports].forEach(f=>{try{f()}catch(e){console.error(f.name,e)}});
+  [restoreMissingExports,renderHome,renderConditions,renderIssues,renderRates,renderFx,renderAssets,setupPeriods,renderSectors,renderSentiment,renderCalendar,renderMacro,renderExports].forEach(f=>{try{f()}catch(e){console.error(f.name,e)}});
   $("#foot").innerHTML=`데이터: 한국은행 ECOS · FRED(St. Louis Fed, 지표·발표 일정) · Yahoo Finance · 일본 재무성 · 브라질 국고청(Tesouro Direto)·중앙은행 · 관세청(공공데이터포털) · ForexFactory(예상치) · Nasdaq(美 실적) · KRX KIND(국내 실적) · CNN · StockHub · alternative.me · Google News · 네이버 증권(ETF 구성)<br>
   하루 2회(08:40, 18:40 KST) 자동 갱신. 개인 참고용이며 투자 권유가 아닙니다. 시세는 지연·오류가 있을 수 있습니다.${(D.errors||[]).length?`<details style="margin-top:6px"><summary>수집 로그 (${D.errors.length}건)</summary>${D.errors.map(esc).join("<br>")}</details>`:""}`;
 }
