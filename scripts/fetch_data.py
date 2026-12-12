@@ -395,6 +395,39 @@ def fred_release_dates() -> list:
 RATE_SERIES: dict[str, pd.Series] = {}
 
 
+def build_conditions(previous):
+    """Keep individual observations dated, with explicit per-series fallback."""
+    start = (TODAY - timedelta(days=500)).isoformat()
+    cache = {}
+    def kr(code, table="817Y002"):
+        return ecos(table, "D", code, start.replace("-", ""), TODAY.strftime("%Y%m%d"))
+    def credit():
+        names = ecos_item_codes("817Y002")
+        code = next(v for k, v in names.items() if "회사채" in k and "3년" in k and "AA-" in k)
+        return (kr(code) - kr(names["국고채(3년)"])).dropna() * 100
+    codes = ["KRBASE", "DFEDTARL", "DFEDTARU", "DGS3MO", "DGS2", "DFII10", "T10Y2Y", "T10Y3M", "KRCREDIT", "NFCI"]
+    for code in codes:
+        try:
+            if code == "KRBASE":
+                series = kr("0101000", "722Y001")
+            elif code == "KRCREDIT":
+                series = credit()
+            else:
+                series = fred(code, start)
+                if code in ("T10Y2Y", "T10Y3M"):
+                    series = series * 100
+            series = series.dropna().sort_index()
+            series = series[series.index <= pd.Timestamp(TODAY)]
+            if len(series) < 2:
+                raise ValueError("insufficient data")
+            cache[code] = {"series": series_points(series, nd=4), "fallback": False}
+        except Exception as exc:
+            ERRORS.append(f"{code}: {type(exc).__name__}")
+            if previous.get(code, {}).get("series"):
+                cache[code] = {**previous[code], "fallback": True}
+    return cache
+
+
 def build_rates() -> list:
     groups = []
     # 한국
@@ -1397,6 +1430,7 @@ def main() -> None:
         data["macro_summary"] = macro_summary(data.get("macro") or [])
     except Exception as e:  # noqa: BLE001
         ERRORS.append(f"[macro_summary] {e}")
+    data["conditions"] = build_conditions(prev.get("conditions") or {})
     data["stale"] = stale
     data["errors"] = ERRORS[:80]
     OUT.parent.mkdir(parents=True, exist_ok=True)
