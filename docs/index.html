@@ -265,14 +265,58 @@ header{background:var(--panel)}.top{padding:15px 20px;flex-wrap:wrap}.brand{font
 .top{padding:8px 12px;gap:6px}.brand{font-size:18px}.lookup{order:5;width:100%}#find{font-size:16px;padding:7px 10px}
 nav{display:grid;grid-template-columns:repeat(5,1fr);padding:0 4px;gap:0}nav a{font-size:12px;text-align:center;padding:9px 0}
 .quotes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.quote{padding:12px 10px}.quote small{font-size:11px}
-#rates tr:not(.detail)>:last-child,#fx tr:not(.detail)>:last-child,#assets tr:not(.detail)>:last-child{display:table-cell}
-:is(#rates,#fx,#assets) tr:not(.detail)>:nth-child(6){display:table-cell}
-:is(#rates,#fx,#assets) tr:not(.detail)>:is(:nth-child(7),:nth-child(8)){display:none}
-:is(#rates,#fx,#assets) td,:is(#rates,#fx,#assets) th{font-size:12px;padding:10px 4px}
 }
-@media(max-width:480px){:is(#rates,#fx,#assets) tr:not(.detail)>:nth-child(6){display:none}.stamp{font-size:10px}}
 #home>.g2{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;overflow-wrap:anywhere}
 @media(max-width:760px){#home>.g2{grid-template-columns:minmax(0,1fr);gap:8px}}
+
+.periods{display:none}
+button.entry{width:100%;text-align:left;color:inherit;background:none;font-family:inherit;border:0;border-top:1px solid var(--line);cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:1100px){
+ .wcal{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .sg4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .seg,.wtabs{flex-wrap:wrap;max-width:100%}
+ .seg button,.btn{min-height:36px}
+ .ce{padding:10px;overflow-wrap:anywhere}
+ .grid,.sgrid,.tw,.hd>*{min-width:0}
+ .stbl tr>:first-child,.htbl tr>:nth-child(2){position:sticky;left:0;background:var(--panel);z-index:1}
+}
+@media(max-width:900px){
+ .top{gap:7px}.brand{font-size:18px}.stamp{font-size:11px}
+ .periods{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;padding:4px;border-radius:12px;background:var(--panel2);margin-bottom:12px}
+ .periods button{background:transparent;color:var(--ink2);font:inherit;font-size:13px;min-height:40px;border:none;border-radius:9px;cursor:pointer;padding:0}
+ .periods button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px #00183422;font-weight:700}
+ :is(#rates,#assets,#fx) .card{padding:10px 8px}
+ :is(#rates,#assets,#fx) :is(td,th){padding:12px 4px;font-size:13px}
+ :is(#rates,#assets,#fx) :is(td,th):first-child{white-space:normal;overflow-wrap:anywhere}
+ :is(#rates,#assets,#fx) :is(td,th):last-child{display:table-cell}
+ :is(#rates,#assets,#fx) [data-period]{display:none}
+ :is(#rates,#assets,#fx) [data-period].chosen{display:table-cell}
+ :is(#rates,#assets,#fx) table{table-layout:auto}
+ :is(#rates,#assets,#fx) th:nth-child(2){width:29%}
+ :is(#rates,#assets,#fx) th.chosen{width:23%}
+ :is(#rates,#assets,#fx) th:last-child{width:19%}
+ .chartbox{min-width:0;height:195px}
+}
+@media(max-width:760px){
+ .wcal,.sg4,.sgrid,.mgrid{grid-template-columns:minmax(0,1fr)!important}
+ .wtabs{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .wtab{padding:7px 4px;text-align:center;white-space:normal}
+ .wtab small{white-space:normal}
+ .quote small{font-size:12px}.entry{overflow-wrap:anywhere}
+ .modal{padding:12px 6px}.mbox{padding:16px 12px;min-width:0;overflow-wrap:anywhere}
+ .mclose{width:40px;height:40px;top:1px;right:2px}
+ .stbl td,.htbl td{padding:12px 7px}
+ .mc .mtop{flex-wrap:wrap}
+ .top{padding:6px 10px}.lookup{width:100%}#theme{font-size:12px;padding:4px 7px}
+ nav a{padding:10px 0}
+}
+@media(max-width:370px){
+ .stamp{order:4;width:100%}
+ :is(#rates,#assets,#fx) :is(td,th){padding:12px 2px;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+ .periods button{font-size:12px}
+}
+@media(max-height:560px){header{position:relative}}
 </style>
 </head>
 <body>
@@ -289,7 +333,7 @@ nav{display:grid;grid-template-columns:repeat(5,1fr);padding:0 4px;gap:0}nav a{f
 <main id="main">
   <div id="banners"></div>
   <section id="home"></section><section id="issues"><h2>주요 이슈</h2><div class="sub">구글 뉴스 최근 24시간 기사를 제목 유사도로 묶어, 보도한 언론사 수가 많은 순으로 정렬했습니다.</div><div class="grid g2" id="issues-body"></div></section>
-  <section id="rates"><h2>금리</h2><div class="sub">변화폭은 bp(0.01%p) 단위. 행을 누르면 1년 차트가 열립니다.</div><div class="grid" id="rates-body"></div></section>
+  <section id="rates"><h2>금리</h2><div class="sub">변화폭은 bp(0.01%p) 단위입니다. 행을 누르면 1년 차트가 열립니다.</div><div class="grid" id="rates-body"></div></section>
   <section id="fx"><h2>환율</h2><div class="sub">원/헤알 = 원/달러 ÷ 달러/헤알 교차환율. 행을 누르면 1년 차트가 열립니다.</div><div class="card"><div class="tw" id="fx-body"></div></div></section>
   <section id="assets"><h2>주식 · 원자재 · 코인</h2><div class="sub">금·원유 등 원자재는 근월물 선물 기준. 행을 누르면 1년 차트가 열립니다.</div><div class="grid" id="assets-body"></div></section>
   <section id="sectors"><div class="eyebrow">Sectors</div><h2>섹터별 강세</h2><div class="sub">대표 섹터 ETF 수익률 · 기간 제목을 누르면 정렬 · 섹터를 누르면 구성 상위 5종목과 기준 지수 대비 추이(시작=100)</div>
@@ -340,7 +384,7 @@ function route(){
  if(ok==="macro")$("#macro-f button").click();
  const el=ok==="macro"?document.getElementById(key):document.querySelector('#'+ok+' tr[data-k="'+key+'"]');
  if(el){if(el.matches("tr.row:not(.open)")&&typeof Chart!=="undefined")el.click();
- requestAnimationFrame(()=>window.scrollTo(0,el.getBoundingClientRect().top+scrollY-$("header").offsetHeight-12));}
+ requestAnimationFrame(()=>window.scrollTo(0,el.getBoundingClientRect().top+scrollY-(getComputedStyle($("header")).position==="sticky"?$("header").offsetHeight:0)-12));}
 }
 window.addEventListener("hashchange",route);
 
@@ -374,10 +418,33 @@ function bindRows(root,getSeries,cols){
 
 /* ── return table ── */
 const RCOLS=[["d1","1D"],["w1","1W"],["m1","1M"],["m3","3M"],["ytd","YTD"],["y1","1Y"]];
+let activePeriod="d1";
+function setupPeriods(){
+ const labels=["1일","1주","1개월","3개월","연초","1년"];
+ const sections=["rates","fx","assets"].map(id=>$("#"+id));
+ function selectPeriod(key){
+   activePeriod=key;
+   for(const root of sections){
+     root.querySelectorAll("[data-period]").forEach(cell=>cell.classList.toggle("chosen",cell.dataset.period===key));
+     root.querySelectorAll("[data-span]").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.span===key)));
+   }
+ }
+ for(const root of sections){
+   if(root.querySelector(".periods"))continue;
+   const bar=document.createElement("div");
+   bar.className="periods";
+   bar.setAttribute("role","group");
+   bar.setAttribute("aria-label","변화 비교 기간");
+   bar.innerHTML=RCOLS.map(([key],i)=>'<button data-span="'+key+'">'+labels[i]+'</button>').join("");
+   bar.onclick=e=>{if(e.target.dataset.span)selectPeriod(e.target.dataset.span)};
+   root.querySelector(".sub").after(bar);
+ }
+ selectPeriod(activePeriod);
+}
 function retTable(items,mode,keyPrefix){
-  const h=`<table><thead><tr><th>지표</th><th>현재</th>${RCOLS.map(([k,n])=>`<th class="${k==="w1"||k==="m3"?"hide-m":""}">${n}${mode==="bp"?" (bp)":""}</th>`).join("")}<th class="hide-m">기준일</th></tr></thead><tbody>`+
+  const h=`<table><thead><tr><th>지표</th><th>현재</th>${RCOLS.map(([k,n])=>`<th data-period="${k}">${n}${mode==="bp"?" (bp)":""}</th>`).join("")}<th class="hide-m">기준일</th></tr></thead><tbody>`+
     items.map((it,i)=>`<tr class="row" data-k="${keyPrefix}${i}"><td><b>${esc(it.name)}</b></td><td class="num val">${mode==="bp"?fmtRate(it.value)+"%":fmtVal(it.value)}</td>`+
-      RCOLS.map(([k])=>`<td class="num ${k==="w1"||k==="m3"?"hide-m":""}">${fmtChg(it[k],mode)}</td>`).join("")+`<td class="num muted hide-m">${esc((it.date||"").slice(5))}</td></tr>`).join("")+`</tbody></table>`;
+      RCOLS.map(([k])=>`<td class="num" data-period="${k}">${fmtChg(it[k],mode)}</td>`).join("")+`<td class="num muted hide-m">${esc((it.date||"").slice(5))}</td></tr>`).join("")+`</tbody></table>`;
   return h;
 }
 
@@ -394,10 +461,10 @@ function renderIssues(){ const cats=D.news||[];
   </div>`).join("")||'<div class="muted">기사 없음</div>'}</div>`).join(""):'<div class="muted">뉴스 데이터가 없습니다.</div>'; }
 
 function renderRates(){ const gs=D.rates||[]; const root=$("#rates-body");
-  root.innerHTML=`<div class="card"><div class="tw"><table><thead><tr><th>지표</th><th>금리</th>${RCOLS.map(([k,n])=>`<th class="${k==="w1"||k==="m3"?"hide-m":""}">${n}</th>`).join("")}<th class="hide-m">기준일</th></tr></thead><tbody>`+
+  root.innerHTML=`<div class="card"><div class="tw"><table><thead><tr><th>지표</th><th>금리</th>${RCOLS.map(([k,n])=>`<th data-period="${k}">${n}</th>`).join("")}<th class="hide-m">기준일</th></tr></thead><tbody>`+
     gs.map((g,gi)=>`<tr><td colspan="9" style="padding-top:14px;color:var(--ink2);font-weight:700;font-size:12px">${esc(g.group)} <span class="muted" style="font-weight:500">· ${esc(g.source)}</span></td></tr>`+
       g.items.map((it,i)=>`<tr class="row" data-k="${gi}_${i}"><td><b>${esc(it.name)}</b></td><td class="num val">${fmtRate(it.value)}${it.name==="한-미 10년"?"%p":"%"}</td>`+
-        RCOLS.map(([k])=>`<td class="num ${k==="w1"||k==="m3"?"hide-m":""}">${fmtChg(it[k],"bp")}</td>`).join("")+`<td class="num muted hide-m">${esc((it.date||"").slice(5))}</td></tr>`).join("")).join("")+
+        RCOLS.map(([k])=>`<td class="num" data-period="${k}">${fmtChg(it[k],"bp")}</td>`).join("")+`<td class="num muted hide-m">${esc((it.date||"").slice(5))}</td></tr>`).join("")).join("")+
     `</tbody></table></div><div class="muted" style="font-size:11.5px;margin-top:8px">변화폭 단위는 bp입니다. 한·미 금리차는 두 시장의 공통 기준일로 계산합니다. 브라질 10년은 참고 지표이며 특정 만기 채권의 매매금리와 다를 수 있습니다.</div></div>`;
   bindRows(root,k=>{const [a,b]=k.split("_").map(Number);const it=gs[a].items[b];return{series:[{label:it.name,points:it.series}],opt:{unit:"%"}}},9);
 }
@@ -612,8 +679,9 @@ function renderHome(){
  const x=r.x,b=r.id==="rates";
  return '<a class="card quote" href="'+url(r)+'"><strong>'+esc(r.name)+' ›</strong><b class="num">'+(x.value==null?"–":b?fmtRate(x.value)+"%":x.value.toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:2})+(r.id==="fx"?"원":""))+'</b>'+fmtChg(x.d1,b?"bp":"pct")+(b&&x.d1!=null?"bp":"")+'<small>'+esc(x.date)+' · '+esc(r.source)+'</small></a>';
  }).join("")+'</div><div class="grid g2"><div class="card"><h3><a href="#calendar">다가오는 일정 ›</a></h3>'+
- (events.map(e=>'<a class="entry" href="#calendar"><small>'+esc(e.date.slice(5))+' '+esc(e.time)+' KST · '+esc(e.country)+'</small>'+esc(e.title)+'</a>').join("")||"등록된 일정이 없습니다.")+'</div><div class="card"><h3><a href="#issues">분야별 주요 보도 ›</a></h3>'+
+ (events.map((e,i)=>'<button class="entry" data-event="'+i+'"><small>'+esc(e.date.slice(5))+' '+esc(e.time)+' KST · '+esc(e.country)+'</small>'+esc(e.title)+'</button>').join("")||"등록된 일정이 없습니다.")+'</div><div class="card"><h3><a href="#issues">분야별 주요 보도 ›</a></h3>'+
  (news.map(k=>'<a class="entry" target="_blank" rel="noopener" href="'+esc(k.link)+'"><small>'+esc(k.cat)+' · '+esc(k.latest)+'</small>'+esc(k.title)+'</a>').join("")||"보도 자료가 없습니다.")+'</div></div>';
+ $("#home").querySelectorAll("[data-event]").forEach(b=>b.onclick=()=>calDetail(events[+b.dataset.event]));
  const q=$("#find"),box=$("#results"),norm=s=>s.toLowerCase().replace(/[\s_/·]/g,"");
  q.oninput=q.onfocus=()=>{
  const term=norm(q.value);box.hidden=!term;if(!term){box.innerHTML="";return;}
@@ -631,7 +699,7 @@ function renderAll(){ if(!D) return;
   let b=""; if(Date.now()-t.getTime()>72*3600000)b+=`<div class="banner err">마지막 수집 후 72시간이 지났습니다. 각 지표의 기준일을 확인해 주세요.</div>`; if(D.sample) b+=`<div class="banner">⚠ 지금 보이는 숫자는 <b>화면 확인용 샘플 데이터</b>입니다. GitHub Actions가 처음 실행되면 실제 시세로 바뀝니다.</div>`;
   if((D.stale||[]).length) b+=`<div class="banner err">일부 섹션(${D.stale.join(", ")})은 이번 수집에 실패해 직전 값을 표시 중입니다.</div>`;
   $("#banners").innerHTML=b;
-  [renderHome,renderIssues,renderRates,renderFx,renderAssets,renderSectors,renderSentiment,renderCalendar,renderMacro,renderExports].forEach(f=>{try{f()}catch(e){console.error(f.name,e)}});
+  [renderHome,renderIssues,renderRates,renderFx,renderAssets,setupPeriods,renderSectors,renderSentiment,renderCalendar,renderMacro,renderExports].forEach(f=>{try{f()}catch(e){console.error(f.name,e)}});
   $("#foot").innerHTML=`데이터: 한국은행 ECOS · FRED(St. Louis Fed, 지표·발표 일정) · Yahoo Finance · 일본 재무성 · 브라질 국고청(Tesouro Direto)·중앙은행 · 관세청(공공데이터포털) · ForexFactory(예상치) · Nasdaq(美 실적) · KRX KIND(국내 실적) · CNN · StockHub · alternative.me · Google News · 네이버 증권(ETF 구성)<br>
   하루 2회(08:40, 18:40 KST) 자동 갱신. 개인 참고용이며 투자 권유가 아닙니다. 시세는 지연·오류가 있을 수 있습니다.${(D.errors||[]).length?`<details style="margin-top:6px"><summary>수집 로그 (${D.errors.length}건)</summary>${D.errors.map(esc).join("<br>")}</details>`:""}`;
 }
