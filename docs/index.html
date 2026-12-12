@@ -271,6 +271,8 @@ nav{display:grid;grid-template-columns:repeat(5,1fr);padding:0 4px;gap:0}nav a{f
 :is(#rates,#fx,#assets) td,:is(#rates,#fx,#assets) th{font-size:12px;padding:10px 4px}
 }
 @media(max-width:480px){:is(#rates,#fx,#assets) tr:not(.detail)>:nth-child(6){display:none}.stamp{font-size:10px}}
+#home>.g2{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;overflow-wrap:anywhere}
+@media(max-width:760px){#home>.g2{grid-template-columns:minmax(0,1fr);gap:8px}}
 </style>
 </head>
 <body>
