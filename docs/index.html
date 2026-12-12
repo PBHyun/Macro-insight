@@ -333,13 +333,33 @@ a.metric:hover{background:var(--panel2)}
 .creditlinks{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:12px}
 @media(max-width:1050px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){#conditionList{grid-template-columns:1fr}#pulse .metric{padding:12px;font-size:13px}#pulse svg{display:none}.fig{font-size:20px}}
+
+#brCards{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:14px;background:transparent;gap:12px}
+#brCards button{font:inherit;color:inherit;text-align:left;cursor:pointer}
+#brCards button:disabled{cursor:default;color:var(--ink2)}
+#brCards button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 3px var(--accent)}
+.brLower,#breadth{grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0}
+.brLower label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0}
+.brLower input,#snap{font:inherit;color:var(--ink);background:var(--panel2);padding:9px;border:1px solid var(--line2);border-radius:8px;max-width:100%}
+.brLower input{width:96px}
+#wonRet{font-size:22px}
+.participation{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;margin:16px 0}
+.participation b{font-size:20px}.participation small,.brLower small{color:var(--ink2)}
+.participation progress{grid-column:1/-1;width:100%;height:10px;accent-color:var(--accent)}
+#stamp{text-underline-offset:4px}
+@media(min-width:761px) and (max-width:1120px){nav{display:grid;grid-template-columns:repeat(6,1fr)}nav a{text-align:center}}
+@media(max-width:760px){nav{grid-template-columns:repeat(4,1fr)}nav a{padding:6px 0}
+#brCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#brCards .metric{padding:11px;font-size:13px}
+#brCards .fig{font-size:18px}.brLower,#breadth{grid-template-columns:minmax(0,1fr)}}
+.quick{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.quick a{background:var(--panel);border:1px solid var(--line2);border-radius:9px;text-decoration:none;padding:9px 12px;font-size:14px;font-weight:600}.quick a:hover{border-color:var(--accent)}
+@media(max-width:600px){.quick{gap:4px}.quick a{font-size:12px;padding:8px 5px}}
 </style>
 </head>
 <body>
 <header>
   <div class="top">
     <a class="brand" href="#home">Macro <span>Insight</span></a>
-    <div class="stamp num" id="stamp">불러오는 중…</div>
+    <a class="stamp num" href="#history" id="stamp">불러오는 중…</a>
     <div class="spacer"></div>
     <div class="lookup"><input id="find" type="search" aria-label="시장 지표 검색" placeholder="지표 검색  ·  미국채, 헤알, CPI" autocomplete="off"><div id="results" hidden></div></div><button class="btn" id="theme" title="화면 테마 전환">◐ 테마</button>
   </div>
@@ -367,12 +387,30 @@ a.metric:hover{background:var(--panel2)}
     <div class="seg" id="macro-y"><button data-v="1">1년</button><button data-v="3">3년</button><button data-v="5" class="on">5년</button><button data-v="10">10년</button></div></div></div>
     <div id="macro-ov"></div><div class="mgrid" id="macro-body"></div></section>
   <section id="exports"><h2>품목별 수출</h2><div class="sub" id="exports-sub"></div><div class="card"><div class="tw" id="exports-body"></div></div></section>
-</main>
+<section id="brazil">
+<div class="eyebrow">BRAZIL · NTN-F</div><h2>브라질 국채 2037</h2>
+<p class="sub">2037.01.01 만기 · 헤알화 고정금리 반기 이표채 · 브라질 국고청의 오전 매수 기준입니다. 국내 증권사 거래 호가와 차이가 있습니다.</p>
+<div id="brCards" class="metrics"></div>
+<div class="card"><h3 id="brTitle">지표를 선택하면 최근 1년 추이가 열립니다.</h3><div class="chartbox"><canvas id="brPlot"></canvas></div></div>
+<div class="grid g2 brLower"><div class="card"><h3>원화 수익률 계산</h3><p>같은 기간의 가정값을 입력하세요. 헤알당 원화가 하락하면 음수로 입력합니다.</p>
+<label>현지 채권 총수익률 (%) <input type="number" min="-100" step="any" value="0" id="localRet"></label>
+<label>헤알당 원화 변동률 (%) <input type="number" min="-100" step="any" value="0" id="fxRet"></label><p>원화 환산 결과　<b id="wonRet"></b></p>
+<small>쿠폰을 기말에 함께 환전하는 가정입니다. 세금·수수료·매매 및 환전 스프레드는 제외합니다.</small></div>
+<div class="card"><h3>금리와 환율 읽는 법</h3><p>시장금리가 오르면 기존 고정금리 채권 가격은 일반적으로 하락합니다. 매수 수익률은 만기 기준 연율로, 단기 보유수익률과 다릅니다.</p><p>달러당 헤알이 오르면 달러 대비 헤알 약세입니다. 원화 투자자의 환산 기준은 헤알 1단위당 원화입니다.</p>
+<a href="https://www.tesourotransparente.gov.br/temas/divida-publica-federal/tesouro-direto" target="_blank" rel="noopener">Tesouro Direto ↗</a>　<a href="https://www.bcb.gov.br/controleinflacao/historicotaxasjuros" target="_blank" rel="noopener">브라질 중앙은행 ↗</a></div></div></section>
+<section id="styles"><div class="eyebrow">EQUITY · MARKET BREADTH</div><h2>주식 스타일과 시장 참여도</h2>
+<p class="sub">섹터 탭의 대표 ETF 중 종가가 이동평균보다 높은 비율입니다. 전체 상장 종목 통계가 아닙니다. 기준 ETF와 날짜가 다르거나 관측치가 부족한 항목은 제외합니다.</p>
+<div class="grid g2" id="breadth"></div>
+<div class="card"><h3>미국 스타일별 성과</h3><div class="tw"><table class="stbl"><thead><tr><th>유형 · ETF</th><th>1개월</th><th>3개월</th><th>6개월</th><th>3개월 SPY 대비</th><th>베타</th><th>기준일</th></tr></thead><tbody id="styleRows"></tbody></table></div>
+<p class="sub">Yahoo Finance · 분배금 제외 달러 종가 · 각 ETF와 SPY의 공통 21·63·126거래일 수익률입니다. 베타는 최근 120거래일 일간 수익률로 추정한 SPY 대비 민감도입니다. 과거 수익률은 미래 성과를 보장하지 않습니다.</p></div>
+<div class="card" style="margin-top:16px"><h3>국내 섹터별 성과와 베타</h3><p class="sub">KODEX 200을 기준으로 같은 거래일의 원화 종가를 비교합니다. 최근 3개월 초과수익률 순입니다.</p><div class="tw"><table class="stbl"><thead><tr><th>섹터 · ETF</th><th>1개월</th><th>3개월</th><th>6개월</th><th>3개월 KODEX 200 대비</th><th>베타</th><th>기준일</th></tr></thead><tbody id="krRows"></tbody></table></div></div></section>
+<section id="history"><div class="eyebrow">DATA LOG</div><h2>데이터 수집 이력</h2><p id="health" class="card"></p>
+<div class="card"><label>수집 시점　<select id="snap"></select></label><p class="sub">최근 60회 중 수집 시점을 선택하면 당시 저장한 값이 표시됩니다. 관측일과 수집 시점은 다를 수 있습니다.</p><div id="snapshotBody"></div></div></section></main>
 <div class="modal" id="modal"><div class="mbox"><button class="mclose" onclick="closeModal()">×</button><div id="mbody"></div></div></div>
 <footer id="foot"></footer>
 
 <script>
-const TABS=[["home","시장 요약"],["rates","금리"],["fx","환율"],["assets","주요 자산"],["sectors","섹터"],["macro","경제지표"],["sentiment","시장 심리"],["exports","수출"],["calendar","일정"],["issues","뉴스"]];
+const TABS=[["home","시장 요약"],["rates","금리"],["fx","환율"],["brazil","브라질"],["styles","스타일"],["assets","주요 자산"],["sectors","섹터"],["macro","경제지표"],["sentiment","시장 심리"],["exports","수출"],["calendar","일정"],["issues","뉴스"]];
 let D=null; const charts={};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -390,16 +428,17 @@ function fmtChg(v,mode){ if(v==null) return '<span class="muted">–</span>';
   document.documentElement.dataset.theme=t||"light";
   $("#theme").onclick=()=>{ const n=document.documentElement.dataset.theme==="light"?"dark":"light";
     document.documentElement.dataset.theme=n; try{localStorage.setItem("mm-theme",n)}catch(e){}
-    Object.values(charts).forEach(c=>c.destroy()); for(const k in charts) delete charts[k]; renderAll(); }; })();
+    Object.values(charts).forEach(c=>c.destroy()); for(const k in charts) delete charts[k]; renderAll(); if(location.hash==="#brazil")renderBrazil(); }; })();
 
 /* ── nav ── */
 $("#nav").innerHTML=TABS.map(([id,n])=>`<a href="#${id}" data-id="${id}">${n}</a>`).join("");
 function route(){
  const [id,key]=(location.hash||"#home").slice(1).split("/");
- const ok=TABS.some(t=>t[0]===id)?id:"home";
+ const ok=id==="history"||TABS.some(t=>t[0]===id)?id:"home";
  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===ok));
  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.id===ok));
  window.scrollTo(0,0);
+ if(D&&ok==="brazil")renderBrazil();if(D&&ok==="history")renderHistory();
  document.querySelectorAll(".metric.focused").forEach(el=>el.classList.remove("focused"));
  if(ok==="rates"&&/^c[0-9]$/.test(key)){
  const box=document.getElementById(key);
@@ -677,6 +716,7 @@ segBind("#macro-f",v=>{macroF=v;renderMacro()}); segBind("#macro-y",v=>{macroY=+
 $("#modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); }); document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeModal(); });
 
 function restoreMissingExports(){
+ if(D.stale?.includes("exports"))for(const x of D.exports?.items||[])x.cached=true;
  if(D.sample||!D.exports?.items||Date.now()>Date.parse("2027-01-01T00:00:00+09:00"))return;
  const backup=[{"name":"반도체","hs":"8542, 8541","month":"2026-11","value":46118,"yoy":221.25,"series":[["2024-11",10732],["2024-12",11960],["2025-01",8552],["2025-02",8382],["2025-03",10736],["2025-04",10099],["2025-05",11862],["2025-06",12516],["2025-07",12563],["2025-08",12871],["2025-09",13932],["2025-10",13464],["2025-11",14356],["2025-12",17042],["2026-01",16732],["2026-02",19745],["2026-03",25202],["2026-04",25545],["2026-05",29752],["2026-06",33911],["2026-07",33102],["2026-08",38609],["2026-09",43602],["2026-10",40416],["2026-11",46118]]},{"name":"자동차","hs":"8703","month":"2026-11","value":5885,"yoy":-2.62,"series":[["2024-11",5450],["2024-12",5834],["2025-01",4829],["2025-02",5849],["2025-03",6012],["2025-04",6298],["2025-05",5940],["2025-06",5996],["2025-07",5493],["2025-08",5213],["2025-09",6042],["2025-10",5246],["2025-11",6044],["2025-12",5588],["2026-01",5743],["2026-02",4503],["2026-03",6077],["2026-04",5841],["2026-05",5480],["2026-06",6355],["2026-07",5934],["2026-08",3642],["2026-09",5705],["2026-10",6101],["2026-11",5885]]}];
  for(const item of backup){
@@ -686,9 +726,9 @@ function restoreMissingExports(){
  D.exports.items.sort((a,b)=>b.value-a.value);
 }
 function renderExports(){ const E=D.exports||{}; const it=E.items||[]; const root=$("#exports-body");
-  $("#exports-sub").textContent=(it.some(x=>x.cached)?"일부 품목의 수집이 지연돼 12월 11일에 저장한 값을 표시합니다. ":"")+`관세청 품목별 수출 (단위: ${E.unit||"백만 달러"}). ${E.note||""} 행을 누르면 2년 월별 추이가 열립니다.`;
+  $("#exports-sub").textContent=(it.some(x=>x.cached)?"수집이 지연된 품목은 이전 수집값을 표시합니다. ":"")+`관세청 품목별 수출 (단위: ${E.unit||"백만 달러"}). ${E.note||""} 행을 누르면 2년 월별 추이가 열립니다.`;
   root.innerHTML=it.length?`<table><thead><tr><th>품목</th><th class="hide-m">HS 코드</th><th>기준월</th><th>수출액</th><th>전년 동월비</th><th class="hide-m">추이(25개월)</th></tr></thead><tbody>`+
-    it.map((x,i)=>`<tr class="row" data-k="e${i}"><td><b>${esc(x.name)}</b>${x.cached?"<br><small>12/11 보관값</small>":""}</td><td class="muted hide-m">${esc(x.hs)}</td><td class="num muted">${esc(x.month)}</td><td class="num val">${fmtVal(x.value)}</td><td class="num">${fmtChg(x.yoy)}</td><td class="hide-m">${spark(x.series.map(p=>p[1]),120,22,x.yoy)}</td></tr>`).join("")+`</tbody></table>`
+    it.map((x,i)=>`<tr class="row" data-k="e${i}"><td><b>${esc(x.name)}</b>${x.cached?"<br><small>이전 수집값</small>":""}</td><td class="muted hide-m">${esc(x.hs)}</td><td class="num muted">${esc(x.month)}</td><td class="num val">${fmtVal(x.value)}</td><td class="num">${fmtChg(x.yoy)}</td><td class="hide-m">${spark(x.series.map(p=>p[1]),120,22,x.yoy)}</td></tr>`).join("")+`</tbody></table>`
     :'<div class="muted">수출 데이터가 없습니다. README의 "공공데이터포털 인증키" 설정을 확인하세요.</div>';
   bindRows(root,k=>{const x=it[+k.slice(1)];return{series:[{label:x.name,points:x.series}],opt:{bar:true,unit:"백만$"}}},6);
 }
@@ -727,6 +767,115 @@ function renderConditions(){
  $("#conditionList").innerHTML=CONDITIONS.map((_,i)=>conditionCard(i,false)).join("");
 }
 
+const STYLE_NAMES={SPY:"미국 대형주",IWF:"대형 성장",IWD:"대형 가치",IWM:"소형주",RSP:"동일가중",SPHB:"고베타",SPLV:"저변동성",QUAL:"퀄리티"};
+const brNames={yield:"2037년물 매수 수익률",price:"채권 1좌 매수가",selic:"Selic 목표금리","BRL=X":"달러당 헤알",krw:"헤알당 원화"};
+function marketAge(date,days=7){return !date||Date.now()-Date.parse(date)>days*86400000}
+function brRows(){
+ const fx=D.fx?.find(x=>x.name==="원/헤알");
+ return Object.entries(brNames).map(([key,name])=>{
+ const row=key==="krw"?{s:fx?.series,fallback:D.stale?.includes("fx")}:D.research?.[key];
+ const series=row?.s||[],[date,v]=series.at(-1)||[],unit=({price:" BRL",krw:"원","BRL=X":" BRL"})[key]||"%";
+ const base=series.filter(p=>Date.parse(p[0])<=Date.parse(date)-30*86400000).at(-1)?.[1];
+ const change=!base?"—":unit==="%"?fmtChg((v-base)*100,"bp")+"bp":fmtChg((v/base-1)*100);
+ return {key,name,series,date,v,unit,change,warn:row?.fallback?"이전 수집값":marketAge(date)?"기준일 확인":""};
+ });
+}
+function renderBrazil(){
+ const rows=brRows(),ipca=D.macro?.find(m=>m.key==="BR_IPCA");
+ $("#brCards").innerHTML=rows.map((r,i)=>`<button class="card metric" data-br="${i}" ${r.date?"":"disabled"}><strong>${r.name}</strong><div class="fig num"><b>${r.date?r.v.toFixed(r.key==="BRL=X"?4:2)+r.unit:"자료 미수신"}</b></div><div class="delta">30일 변화 ${r.change}</div><small>${esc(r.date)} ${r.date?r.warn:""}</small></button>`).join("")+
+ `<a class="card metric" href="${ipca?'#macro/mc_'+D.macro.indexOf(ipca):'https://www.ibge.gov.br/estatisticas/economicas/precos-e-custos/9256-indice-nacional-de-precos-ao-consumidor-amplo.html'}"><strong>브라질 물가 · IPCA ↗</strong><div class="fig num"><b>${ipca?esc(ipca.value)+"%":"자료 미수신"}</b></div><small>12개월 누적 · ${esc(ipca?.date)}</small></a>`;
+ const draw=i=>{
+ const r=rows[i];if(!r?.date)return;
+ $("#brCards").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.br===i)));
+ $("#brTitle").textContent=r.name+" · "+(i<2?"Tesouro Direto":i===2?"브라질 중앙은행":"Yahoo Finance")+" · "+r.date;
+ const points=r.series.filter(p=>Date.parse(p[0])>=Date.parse(r.date)-365*86400000);
+ if(typeof Chart!=="undefined")lineChart($("#brPlot"),[{label:r.name,points}],{unit:r.unit});
+ else $("#brTitle").textContent+=" · 차트를 불러오지 못했습니다";
+ };
+ $("#brCards").querySelectorAll("button").forEach(b=>b.onclick=()=>draw(+b.dataset.br));
+ draw(rows.findIndex(r=>r.date));
+ const calc=()=>{
+ const a=$("#localRet").valueAsNumber,b=$("#fxRet").valueAsNumber;
+ $("#wonRet").textContent=Number.isFinite(a+b)&&Math.min(a,b)>=-100?((a+b+a*b/100).toFixed(2)+"%"):"입력값 확인";
+ };
+ $("#localRet").oninput=$("#fxRet").oninput=calc;calc();
+}
+function aligned(a,b){
+ const map=new Map(b);
+ return a.filter(([d,v])=>v>0&&map.get(d)>0).map(([d,v])=>[d,v,map.get(d)]);
+}
+function styleStats(pair,n){
+ if(pair.length<=n)return null;
+ const pts=pair.slice(-n-1),last=pts.at(-1),first=pts[0];
+ const ret=(last[1]/first[1]-1)*100,bench=(last[2]/first[2]-1)*100;
+ let x=0,y=0,xx=0,xy=0;
+ for(let i=1;i<=n;i++){
+  const a=pts[i][2]/pts[i-1][2]-1,b=pts[i][1]/pts[i-1][1]-1;
+  x+=a;y+=b;xx+=a*a;xy+=a*b;
+ }
+ const den=xx-x*x/n;
+ return {ret,excess:ret-bench,beta:den>1e-12?(xy-x*y/n)/den:null};
+}
+function breadth(market,n){
+ const list=(market?.items||[]).filter(x=>x.ticker!==market.bench),date=market?.asof;
+ const valid=list.filter(x=>x.s?.length>=n&&x.s.at(-1)[0]===date&&x.s.slice(-n).every(p=>p[1]>0));
+ const above=valid.filter(x=>x.s.at(-1)[1]>x.s.slice(-n).reduce((sum,p)=>sum+p[1],0)/n);
+ return {count:above.length,total:valid.length,excluded:list.length-valid.length,date};
+}
+function renderStyles(){
+ const r=D.research||{},base=r.SPY?.s||[];
+ $("#breadth").innerHTML=["kr","us"].map(m=>{
+ const market=D.sectors?.[m];
+ return '<div class="card"><h3>'+(m==="kr"?"한국":"미국")+' · '+esc(market?.asof)+' '+(D.stale?.includes("sectors")?"이전 수집값":"")+'</h3>'+[20,50,200].map(n=>{
+ const a=breadth(market,n),pct=a.total?100*a.count/a.total:0;
+ return `<div class="participation"><span>${n}일선 상회</span><b>${a.total?pct.toFixed(0)+"%":"—"}</b><small>${a.count}/${a.total}개 · 제외 ${a.excluded}</small><progress max="100" value="${pct}"></progress></div>`;
+ }).join("")+'</div>';
+ }).join("");
+ const kr=D.sectors?.kr,items=kr?.items||[],benchmark=items.find(x=>x.ticker===kr.bench)?.s||[];
+ const local=items.filter(x=>x.ticker!==kr.bench).map(x=>{
+ const pair=aligned(x.s||[],benchmark),excess=styleStats(pair,63)?.excess,beta=styleStats(pair,120)?.beta,date=pair.at(-1)?.[0];
+ return {excess,html:'<tr><td><b>'+esc(x.name)+'</b> · '+esc(x.ticker)+'</td>'+[21,63,126].map(n=>'<td>'+fmtChg(styleStats(pair,n)?.ret)+'</td>').join("")+'<td>'+fmtChg(excess).replace("%","%p")+'</td><td>'+(beta==null?"—":beta.toFixed(2))+'</td><td>'+esc(date||"미수신")+(date&&date!==kr.asof?" · 기준일 확인":"")+'</td></tr>'};
+ });
+ $("#krRows").innerHTML=local.sort((a,b)=>(b.excess??-Infinity)-(a.excess??-Infinity)).map(x=>x.html).join("")||'<tr><td colspan="7">자료 미수신</td></tr>';
+ $("#styleRows").innerHTML=Object.entries(STYLE_NAMES).map(([t,name])=>{
+ const pair=aligned(r[t]?.s||[],base),date=pair.at(-1)?.[0],beta=styleStats(pair,120)?.beta;
+ const warn=r[t]?.fallback||r.SPY?.fallback?"이전값":date&&(date!==base.at(-1)?.[0]||marketAge(date))?"기준일 확인":"";
+ return '<tr><td><b>'+name+'</b> · '+t+'</td>'+[21,63,126].map(n=>'<td>'+fmtChg(styleStats(pair,n)?.ret)+'</td>').join("")+'<td>'+fmtChg(styleStats(pair,63)?.excess)?.replace("%","%p")+'</td><td>'+(beta==null?"—":beta.toFixed(2))+'</td><td>'+esc(date||"자료 미수신")+' '+warn+'</td></tr>';
+ }).join("");
+}
+function renderHistory(){
+ const stamps=(D.history||[]).filter(x=>/^\d{8}-\d{6}$/.test(x));
+ const select=$("#snap");
+ select.innerHTML=stamps.map(t=>'<option value="'+t+'">'+t.slice(0,4)+'.'+t.slice(4,6)+'.'+t.slice(6,8)+' '+t.slice(9,11)+':'+t.slice(11,13)+' KST</option>').join("");
+ const list=[...Object.entries(brNames).filter(([k])=>k!=="krw"),...Object.entries(STYLE_NAMES),...CONDITIONS.map(([k,n])=>[k,n])];
+ const missing=[],old=[];
+ for(const [code,name] of list){
+ const v=D.research?.[code]||D.conditions?.[code],date=(v?.s||v?.series)?.at(-1)?.[0];
+ if(!date)missing.push(name);
+ else if(v.fallback||marketAge(date,code==="NFCI"?15:7))old.push(name);
+ }
+ if(!D.macro?.some(x=>x.key==="BR_IPCA"))missing.push("브라질 IPCA");
+ const cached=(D.exports?.items||[]).filter(x=>x.cached).map(x=>x.name);
+ $("#health").textContent="금리·브라질·스타일 "+(list.length+1)+"개 중 수신 "+(list.length+1-missing.length)+"개 · 미수신 "+(missing.join(", ")||"없음")+" · 이전값 또는 기준일 확인 "+(old.join(", ")||"없음")+" · 수출 보관값 "+(cached.join(", ")||"없음");
+ select.disabled=!stamps.length;
+ $("#snapshotBody").textContent=stamps.length?"":"첫 수집 대기 중";
+ select.onchange=async()=>{
+ const key=select.value;if(!stamps.includes(key))return;
+ $("#snapshotBody").textContent="이력 확인 중…";
+ try{
+ const snap=await fetch("data/history/"+key+".json").then(r=>r.json());
+ if(key!==select.value)return;
+ const rows=list.map(([k,n])=>{
+ const v=snap.conditions?.[k]||snap.research?.[k],unit=({yield:"%",selic:"%",price:" BRL","BRL=X":" BRL",NFCI:"",KRCREDIT:"bp",T10Y2Y:"bp",T10Y3M:"bp"})[k]??(STYLE_NAMES[k]?" USD":"%");
+ return '<tr><td>'+esc(n)+'</td><td>'+esc(v?.last?.[0]||"—")+'</td><td>'+(v?esc(v.last[1])+unit:"미수신")+'</td><td>'+(v?.fallback?"이전값":v?"수신":"—")+'</td></tr>';
+ });
+ const ip=snap.macro?.find(x=>x.name?.includes("IPCA"));
+ rows.push("<tr><td>브라질 IPCA</td><td>"+esc(ip?.date||"—")+"</td><td>"+(ip?esc(ip.value)+"%":"미수신")+"</td><td>"+(ip?"수신":"—")+"</td></tr>");
+ $("#snapshotBody").innerHTML='<div class="tw"><table><thead><tr><th>지표</th><th>관측일</th><th>저장값</th><th>수집</th></tr></thead><tbody>'+rows.join("")+'</tbody></table></div>';
+ }catch{if(key===select.value)$("#snapshotBody").textContent="이력을 불러오지 못했습니다."}
+ };
+ if(stamps.length)select.onchange();
+}
 function renderHome(){
  const records=TABS.map(([id,name])=>({id,name}));
  const add=(id,x,key,alias="",source="")=>records.push({id,name:x.name,key,alias,source,x});
@@ -737,6 +886,7 @@ function renderHome(){
  (D.sentiment||[]).forEach(x=>add("sentiment",x,null,"심리"));
  for(const mk of ["us","kr"])(D.sectors?.[mk]?.items||[]).forEach(x=>add("sectors",x,null,x.ticker+" 섹터 "+(mk==="us"?"미국":"한국")));
  CONDITIONS.forEach(([code,name],i)=>add("rates",{name},"c"+i,code+" "+["실질금리 TIPS","장단기 금리차","신용스프레드 AA-","금융환경","한은","연준","연준","미국채","미국채","장단기 금리차"][i]));
+ records.push({id:"brazil",name:"브라질 국채 2037",alias:"NTN-F 헤알 금리 환율 Selic IPCA"},{id:"styles",name:"스타일 · 시장 참여도",alias:"베타 성장 가치 소형주 이동평균 "+Object.keys(STYLE_NAMES).join(" ")},{id:"history",name:"수집 이력",alias:"저장 데이터 상태"});
  const url=r=>"#"+r.id+(r.key?"/"+r.key:"");
  const items=["코스피","S&P 500","원/달러","국고 10년","美 10년","원/헤알"].map(n=>records.find(r=>r.name===n));
  const nowKR=new Date(Date.now()+32400000).toISOString(),today=nowKR.slice(0,10);
@@ -750,6 +900,7 @@ function renderHome(){
  }).join("")+'</div><div id="pulse"></div><div class="grid g2"><div class="card"><h3><a href="#calendar">다가오는 일정 ›</a></h3>'+
  (events.map((e,i)=>'<button class="entry" data-event="'+i+'"><small>'+esc(e.date.slice(5))+' '+esc(e.time)+' KST · '+esc(e.country)+'</small>'+esc(e.title)+'</button>').join("")||"등록된 일정이 없습니다.")+'</div><div class="card"><h3><a href="#issues">분야별 주요 보도 ›</a></h3>'+
  (news.map(k=>'<a class="entry" target="_blank" rel="noopener" href="'+esc(k.link)+'"><small>'+esc(k.cat)+' · '+esc(k.latest)+'</small>'+esc(k.title)+'</a>').join("")||"보도 자료가 없습니다.")+'</div></div>';
+ $("#home").insertAdjacentHTML("afterbegin",'<div class="quick"><a href="#brazil">브라질 국채 2037 ›</a><a href="#styles">주식 스타일과 참여도 ›</a><a href="#history">수집 이력 ›</a></div>');
  $("#home").querySelectorAll("[data-event]").forEach(b=>b.onclick=()=>calDetail(events[+b.dataset.event]));
  const q=$("#find"),box=$("#results"),norm=s=>s.toLowerCase().replace(/[\s_/·]/g,"");
  q.oninput=q.onfocus=()=>{
@@ -764,11 +915,11 @@ document.addEventListener("click",e=>{if(!e.target.closest(".lookup"))$("#result
 
 function renderAll(){ if(!D) return;
   const t=new Date(D.updated); const ts=D.updated.slice(0,16).replace("T"," ").replace(/-/g,".");
-  $("#stamp").textContent=`수집 ${ts.slice(5)} KST`;
+  $("#stamp").textContent=`수집 ${ts.slice(5)} KST ›`;
   let b=""; if(Date.now()-t.getTime()>72*3600000)b+=`<div class="banner err">마지막 수집 후 72시간이 지났습니다. 각 지표의 기준일을 확인해 주세요.</div>`; if(D.sample) b+=`<div class="banner">⚠ 지금 보이는 숫자는 <b>화면 확인용 샘플 데이터</b>입니다. GitHub Actions가 처음 실행되면 실제 시세로 바뀝니다.</div>`;
   if((D.stale||[]).length) b+=`<div class="banner err">일부 섹션(${D.stale.join(", ")})은 이번 수집에 실패해 직전 값을 표시 중입니다.</div>`;
   $("#banners").innerHTML=b;
-  [restoreMissingExports,renderHome,renderConditions,renderIssues,renderRates,renderFx,renderAssets,setupPeriods,renderSectors,renderSentiment,renderCalendar,renderMacro,renderExports].forEach(f=>{try{f()}catch(e){console.error(f.name,e)}});
+  [restoreMissingExports,renderHome,renderConditions,renderStyles,renderIssues,renderRates,renderFx,renderAssets,setupPeriods,renderSectors,renderSentiment,renderCalendar,renderMacro,renderExports].forEach(f=>{try{f()}catch(e){console.error(f.name,e)}});
   $("#foot").innerHTML=`데이터: 한국은행 ECOS · FRED(St. Louis Fed, 지표·발표 일정) · Yahoo Finance · 일본 재무성 · 브라질 국고청(Tesouro Direto)·중앙은행 · 관세청(공공데이터포털) · ForexFactory(예상치) · Nasdaq(美 실적) · KRX KIND(국내 실적) · CNN · StockHub · alternative.me · Google News · 네이버 증권(ETF 구성)<br>
   하루 2회(08:40, 18:40 KST) 자동 갱신. 개인 참고용이며 투자 권유가 아닙니다. 시세는 지연·오류가 있을 수 있습니다.${(D.errors||[]).length?`<details style="margin-top:6px"><summary>수집 로그 (${D.errors.length}건)</summary>${D.errors.map(esc).join("<br>")}</details>`:""}`;
 }
