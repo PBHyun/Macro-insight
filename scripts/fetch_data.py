@@ -233,6 +233,17 @@ def jgb() -> pd.DataFrame:
     return df.apply(pd.to_numeric, errors="coerce")
 
 
+BR_FIXED = {}
+
+def capture_ntnf(df):
+    rows = df.loc[df["mat"] == pd.Timestamp("2037-01-01")].set_index("base").sort_index()
+    for key, column in [("yield", "Taxa Compra Manha"), ("price", "PU Compra Manha")]:
+        if column in rows:
+            s = pd.to_numeric(rows[column], errors="coerce").dropna()
+            s = s[(s > 0) & (s.index <= pd.Timestamp(TODAY))]
+            if len(s) >= 2:
+                BR_FIXED[key] = s
+
 def brazil_10y() -> tuple[pd.Series, str]:
     """NTN-F(Tesouro Prefixado c/ Juros Semestrais) 중 만기가 10년에 가장 가까운 종목의 매수 금리."""
     url = ("https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/"
@@ -245,6 +256,7 @@ def brazil_10y() -> tuple[pd.Series, str]:
         df["base"] = pd.to_datetime(df["Data Base"], dayfirst=True)
         df["mat"] = pd.to_datetime(df["Data Vencimento"], dayfirst=True)
         df = df[df["base"] >= pd.Timestamp(TODAY - timedelta(days=800))]
+        capture_ntnf(df)
         df["gap"] = ((df["mat"] - df["base"]).dt.days / 365.25 - 10).abs()
         pick = df.sort_values("gap").groupby("base").head(1).set_index("base").sort_index()
         return pd.to_numeric(pick["Taxa Compra Manha"], errors="coerce").dropna(), "NTN-F 근사(Tesouro Direto)"
@@ -1394,6 +1406,67 @@ def clean(o):
 
 
 # ─────────────────────────────────────────────────────────────
+def add_research(data, prev):
+    sources = dict(BR_FIXED)
+    try:
+        js = get("https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados",
+                 params={"formato": "json", "dataInicial": (TODAY-timedelta(days=420)).strftime("%d/%m/%Y"),
+                         "dataFinal": TODAY.strftime("%d/%m/%Y")}).json()
+        sources["selic"] = pd.Series({datetime.strptime(d["data"], "%d/%m/%Y"):float(d["valor"]) for d in js})
+    except Exception as exc:
+        ERRORS.append("Selic: " + type(exc).__name__)
+    tickers = ["SPY","IWF","IWD","IWM","RSP","SPHB","SPLV","QUAL","BRL=X"]
+    try:
+        sources.update(yahoo_long(tickers, "2y"))
+    except Exception as exc:
+        ERRORS.append("ETF: " + type(exc).__name__)
+    result = {}
+    for k in ["yield","price","selic"] + tickers:
+        try:
+            series = sources[k].dropna().sort_index()
+            series = series[~series.index.duplicated(keep="last")]
+            series = series[series.index <= pd.Timestamp(TODAY)]
+            if len(series) < 2:
+                raise ValueError()
+            result[k] = {"s":series_points(series), "fallback":False}
+        except Exception:
+            prior = prev.get("research", {}).get(k)
+            if prior:
+                result[k] = {**prior, "fallback":True}
+            ERRORS.append("research: " + k)
+    data["research"] = result
+    exports = data.get("exports") or {}
+    current = exports.get("items", [])
+    names = {x["name"] for x in current}
+    for old in (prev.get("exports") or {}).get("items", []):
+        if old["name"] not in names:
+            current.append({**old, "cached":True})
+    if current:
+        exports["items"] = sorted(current, key=lambda x:-x["value"])
+        data["exports"] = exports
+
+
+def archive(data):
+    # Keep small, timestamped snapshots without news, logs or full chart histories.
+    folder = OUT.parent / "history"
+    folder.mkdir(exist_ok=True)
+    stamp = NOW.strftime("%Y%m%d-%H%M%S")
+    snap = {k:data.get(k) for k in ("updated","stale")}
+    for k in ("conditions","research"):
+        snap[k] = {name:{"last":(v.get("s") or v.get("series"))[-1], "fallback":v.get("fallback",False)}
+                   for name,v in data.get(k,{}).items()}
+    for k in ("rates","assets","macro","fx","exports"):
+        items = data.get(k) or []
+        if k in ("rates","assets"):
+            items = [x for group in items for x in group["items"]]
+        if k == "exports":
+            items = items.get("items",[]) if isinstance(items,dict) else []
+        snap[k] = [{key:x[key] for key in ("name","date","month","value","cached") if key in x} for x in items]
+    path = folder / (stamp+".json")
+    path.write_text(json.dumps(clean(snap), ensure_ascii=False, allow_nan=False, default=str), "utf-8")
+    data["history"] = [p.stem for p in sorted(folder.glob("*.json"), reverse=True)[:60]]
+
+
 def main() -> None:
     prev = {}
     if OUT.exists():
@@ -1431,8 +1504,11 @@ def main() -> None:
     except Exception as e:  # noqa: BLE001
         ERRORS.append(f"[macro_summary] {e}")
     data["conditions"] = build_conditions(prev.get("conditions") or {})
+    if prev.get("sample"): prev = {}
+    add_research(data, prev)
     data["stale"] = stale
-    data["errors"] = ERRORS[:80]
+    archive(data)
+    data["errors"] = [e.split(":")[0][:60] + ": 수집 확인 필요" for e in ERRORS[:80]]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(clean(data), ensure_ascii=False, separators=(",", ":"), default=str), "utf-8")
     log(f"완료: {OUT} ({OUT.stat().st_size/1024:.0f} KB), 오류 {len(ERRORS)}건, 이전값 유지 {stale}")
