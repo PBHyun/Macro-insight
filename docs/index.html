@@ -353,12 +353,55 @@ a.metric:hover{background:var(--panel2)}
 #brCards .fig{font-size:18px}.brLower,#breadth{grid-template-columns:minmax(0,1fr)}}
 .quick{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.quick a{background:var(--panel);border:1px solid var(--line2);border-radius:9px;text-decoration:none;padding:9px 12px;font-size:14px;font-weight:600}.quick a:hover{border-color:var(--accent)}
 @media(max-width:600px){.quick{gap:4px}.quick a{font-size:12px;padding:8px 5px}}
+
+/* Market Brief — editorial layout */
+html[data-theme=dark],:root{
+ color-scheme:dark;--bg:#091421;--panel:#101f30;--panel2:#16293d;--ink:#f7f3ea;--ink2:#b3c2d2;--ink3:#a8b6c7;--line:#34475b;--line2:#42576c;--accent:#dfc18b;--up:#ff8d88;--down:#83b4ff;--chart:#dfc18b;--chart2:#8bbcf0;--flat:#b3c2d2;--sub:var(--ink2)}
+html[data-theme=light]{color-scheme:light;--bg:#f4f6f9;--panel:#fff;--panel2:#e9eff7;--ink:#11233d;--ink2:#52657c;--ink3:#586b82;--line:#dce3eb;--line2:#c6d3e4;--accent:#226bee;--up:#c23d47;--down:#2163c8;--chart:#226bee;--chart2:#087f78;--flat:#586b82}
+body{word-break:keep-all}header{background:var(--bg);border:0}
+.top{padding-block:17px 12px}.brand{color:var(--ink);font:400 30px Georgia,serif;letter-spacing:-1px;display:flex;align-items:center;gap:10px}
+.brand svg{width:33px;height:32px;color:var(--accent)}
+nav{border-bottom:3px double var(--ink);justify-content:space-between}
+nav a{padding:10px 9px}nav a.on{color:var(--accent)}
+#theme{background:var(--panel);padding:9px 13px}
+.card,.mbox,.dcol,.seg,.btn,#find,.wtab,.chip,.quick a,#pulse{border-radius:5px}
+.card:not(.metric){border-top:2px solid var(--ink)}
+.seg button.on,.dcol .dh .td{color:var(--bg);background:var(--accent)}
+.eyebrow,.edition{font:600 11px/1.5 Arial;letter-spacing:2px;color:var(--accent)}
+main section:not(#home) h2{font-size:25px;letter-spacing:-.8px}
+.pulsehead{background:var(--panel);color:var(--ink);border-bottom:1px solid var(--line)}
+.pulsehead a,.quick a,.fullQuote{color:var(--accent)}
+#home .mast{text-align:center;margin:7px 0 22px}
+#home .mast h1{font:400 40px/1.25 Georgia,serif;letter-spacing:-1px;margin:4px 0 0}
+.lead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:38px}
+.lead>div{min-width:0;border-top:2px solid var(--ink);padding-top:19px}
+#home .story h2{font:700 32px/1.45 Georgia,Batang,serif;letter-spacing:-1.2px;margin:14px 0}
+.story p{font-size:15px;line-height:1.88;margin:10px 0 20px;color:var(--ink2)}
+.sideQuote{display:flex;align-items:center;text-decoration:none;gap:12px;border-top:1px solid var(--line);padding:14px 0}
+.sideQuote b{flex:1}.sideQuote svg{width:74px}.sideQuote span{text-align:right;min-width:65px}
+.headline,.facts{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.headline strong{font-size:19px}.bigQuote{display:flex;align-items:baseline;gap:12px;font-size:15px}
+.bigQuote b{font-size:34px;letter-spacing:-1px}.fullQuote{font-size:13px;text-underline-offset:3px}
+#leadPlot svg{width:100%;display:block;overflow:visible}#leadPlot{margin:12px 0}
+.facts{border-top:1px solid var(--line);padding:13px 0 0}.facts b{display:block;font-size:16px}
+.lead small{color:var(--ink2);font-size:12px}
+#home .quotes{gap:0;border-block:1px solid var(--line);padding:12px 0;margin:22px 0}
+#home .quote{border:0;border-right:1px solid var(--line);border-radius:0;text-align:left;font:inherit;color:inherit;background:none;padding:8px 14px;cursor:pointer}
+#home .quote:last-child{border-right:0}
+#home .quote b{font-size:clamp(18px,1.65vw,26px);margin:4px 0}
+#home .quote small{font-size:11.5px;margin-top:4px}
+#home .quote:hover{background:var(--panel)}
+#home .quote[aria-pressed=true]{box-shadow:inset 0 -3px var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+#home .quote[aria-pressed=true] strong{color:var(--accent)}
+@media(max-width:1120px){nav{display:grid;grid-template-columns:repeat(6,1fr)}nav a{padding:6px 0;text-align:center}.top{gap:8px}.brand{font-size:23px}.top .stamp{font-size:12px}.lead{gap:22px}.sideQuote svg{width:46px}#home .story h2{font-size:26px}}
+@media(max-width:900px){.lead{grid-template-columns:minmax(0,1fr);gap:16px}.sideQuote{display:none}.story p{margin:4px 0 0;line-height:1.6;font-size:14px}#home .story h2{margin:5px 0;font-size:22px}.lead>div{padding-top:12px}.lookup{width:26vw}.brand{font-size:21px}.brand svg{width:25px}}
+@media(max-width:760px){nav{grid-template-columns:repeat(4,1fr)}header{position:relative}.top{padding:9px 12px}.lookup{width:100%}.top .stamp{order:5;width:100%;font-size:11px}#theme{padding:6px 10px}#home .mast h1{font-size:32px}#home .mast{margin:4px 0 16px}.bigQuote b{font-size:27px}.facts b{font-size:14px}#home .quotes{margin:14px 0;padding:0}#home .quote{padding:10px;border-bottom:1px solid var(--line)}#home .quote:nth-child(even){border-right:0}.headline .seg button{padding:4px 9px}.sideQuote{display:none}.fullQuote{display:block;margin-top:5px}}
 </style>
 </head>
 <body>
 <header>
   <div class="top">
-    <a class="brand" href="#home">Macro <span>Insight</span></a>
+    <a class="brand" href="#home"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 30V10L17 24 33 5V30M8 30V22L17 31 28 18V30"/></svg>Macro Insight</a>
     <a class="stamp num" href="#history" id="stamp">불러오는 중…</a>
     <div class="spacer"></div>
     <div class="lookup"><input id="find" type="search" aria-label="시장 지표 검색" placeholder="지표 검색  ·  미국채, 헤알, CPI" autocomplete="off"><div id="results" hidden></div></div><button class="btn" id="theme" title="화면 테마 전환">◐ 테마</button>
@@ -425,10 +468,12 @@ function fmtChg(v,mode){ if(v==null) return '<span class="muted">–</span>';
 
 /* ── theme ── */
 (function(){ let t=null; try{t=localStorage.getItem("mm-theme")}catch(e){}
-  document.documentElement.dataset.theme=t||"light";
+  document.documentElement.dataset.theme=t==="light"?"light":"dark";
+  const label=()=>{$("#theme").textContent=document.documentElement.dataset.theme==="dark"?"☀ 라이트":"☾ 다크"};label();
   $("#theme").onclick=()=>{ const n=document.documentElement.dataset.theme==="light"?"dark":"light";
-    document.documentElement.dataset.theme=n; try{localStorage.setItem("mm-theme",n)}catch(e){}
-    Object.values(charts).forEach(c=>c.destroy()); for(const k in charts) delete charts[k]; renderAll(); if(location.hash==="#brazil")renderBrazil(); }; })();
+    document.documentElement.dataset.theme=n;label(); try{localStorage.setItem("mm-theme",n)}catch(e){}
+    const opened=Array.from(document.querySelectorAll("tr.row.open[data-k]")).map(row=>[row.closest("section").id,row.dataset.k]);
+    Object.values(charts).forEach(c=>c.destroy()); for(const k in charts) delete charts[k]; renderAll(); for(const [id,k] of opened)document.querySelector("#"+id+" tr[data-k=\""+k+"\"]")?.click(); if(location.hash==="#brazil")renderBrazil();if(location.hash==="#history")renderHistory(); }; })();
 
 /* ── nav ── */
 $("#nav").innerHTML=TABS.map(([id,n])=>`<a href="#${id}" data-id="${id}">${n}</a>`).join("");
@@ -438,6 +483,7 @@ function route(){
  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===ok));
  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.id===ok));
  window.scrollTo(0,0);
+ if(D&&ok==="home"&&$("#leadPlot")){renderHome();renderConditions()}
  if(D&&ok==="brazil")renderBrazil();if(D&&ok==="history")renderHistory();
  document.querySelectorAll(".metric.focused").forEach(el=>el.classList.remove("focused"));
  if(ok==="rates"&&/^c[0-9]$/.test(key)){
@@ -780,6 +826,7 @@ function brRows(){
  return {key,name,series,date,v,unit,change,warn:row?.fallback?"이전 수집값":marketAge(date)?"기준일 확인":""};
  });
 }
+let brSelection=0;
 function renderBrazil(){
  const rows=brRows(),ipca=D.macro?.find(m=>m.key==="BR_IPCA");
  $("#brCards").innerHTML=rows.map((r,i)=>`<button class="card metric" data-br="${i}" ${r.date?"":"disabled"}><strong>${r.name}</strong><div class="fig num"><b>${r.date?r.v.toFixed(r.key==="BRL=X"?4:2)+r.unit:"자료 미수신"}</b></div><div class="delta">30일 변화 ${r.change}</div><small>${esc(r.date)} ${r.date?r.warn:""}</small></button>`).join("")+
@@ -792,8 +839,8 @@ function renderBrazil(){
  if(typeof Chart!=="undefined")lineChart($("#brPlot"),[{label:r.name,points}],{unit:r.unit});
  else $("#brTitle").textContent+=" · 차트를 불러오지 못했습니다";
  };
- $("#brCards").querySelectorAll("button").forEach(b=>b.onclick=()=>draw(+b.dataset.br));
- draw(rows.findIndex(r=>r.date));
+ $("#brCards").querySelectorAll("button").forEach(b=>b.onclick=()=>draw(brSelection=+b.dataset.br));
+ draw(rows[brSelection]?.date?brSelection:rows.findIndex(r=>r.date));
  const calc=()=>{
  const a=$("#localRet").valueAsNumber,b=$("#fxRet").valueAsNumber;
  $("#wonRet").textContent=Number.isFinite(a+b)&&Math.min(a,b)>=-100?((a+b+a*b/100).toFixed(2)+"%"):"입력값 확인";
@@ -876,6 +923,52 @@ function renderHistory(){
  };
  if(stamps.length)select.onchange();
 }
+let selectedMarket=0,selectedPeriod=63;
+function renderLead(items,records,url){
+ const Q=items.map(r=>[r?.name,r?.x.value,r?.x.d1,r?.x.date,(r?.x.series||[]).filter(x=>Number.isFinite(x[1]))]);
+ const period=selectedPeriod;
+ function fmt(i,v){return v.toLocaleString("ko-KR",{minimumFractionDigits:i===3?3:2,maximumFractionDigits:i===3?3:2})+([3,4].includes(i)?"%":i===2||i===5?"원":"")}
+ function line(i,mini=false){
+const data=Q[i][4].slice(mini?-30:-period),v=data.map(x=>x[1]),max=Math.max(...v),min=Math.min(...v),span=max-min||1;
+const w=Math.max(255,$("#leadPlot").clientWidth||640),h=mini?36:Math.min(295,Math.max(190,w*.43)),right=mini?w:w-68;
+let pts=v.map((n,j)=>[j*right/(v.length-1),5+(h-10)*(.07+.86*(max-n)/span)]),color=mini?(Q[i][2]<0?'var(--down)':'var(--up)'):'var(--accent)';
+let id='grad'+i+(mini?'m':'b'),svg='<svg aria-hidden="true" viewBox="0 0 '+w+' '+(h+(mini?0:30))+'" '+(mini?'preserveAspectRatio="none"':'')+'><defs><linearGradient id="'+id+'" x2="0" y2="1"><stop stop-color="'+color+'" stop-opacity=".2"/><stop offset="1" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs>';
+if(!mini){
+for(let j=0;j<5;j++){let y=5+(h-10)*(.07+.86*j/4);svg+='<path d="M0 '+y+'H'+right+'" stroke="var(--line)" stroke-dasharray="4 4"/><text x="'+w+'" y="'+(y+4)+'" fill="var(--sub)" text-anchor="end" font-size="11">'+fmt(i,max-(max-min)*j/4)+'</text>'}
+for(let j=0;j<4;j++){let k=Math.round((data.length-1)*j/3);svg+='<text x="'+pts[k][0]+'" y="'+(h+17)+'" font-size="11" text-anchor="'+(j===0?'start':j===3?'end':'middle')+'" fill="var(--sub)">'+esc(data[k][0].slice(5)).replace('-','.')+'</text>'}
+}
+const path='M'+pts.join(' L');
+svg+='<path d="'+path+' V'+h+' H0 Z" fill="url(#'+id+')"/><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="'+(mini?1.6:2.2)+'" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
+if(!mini)svg+='<circle cx="'+right+'" cy="'+pts.at(-1)[1]+'" r="4" fill="'+color+'"/>'+pts.map(([x,y],j)=>'<rect x="'+(x-right/(v.length-1)/2)+'" y="0" width="'+(right/(v.length-1)+.2)+'" height="'+h+'" fill="transparent"><title>'+esc(data[j][0])+' · '+fmt(i,v[j])+'</title></rect>').join('');
+return svg+'</svg>'}
+
+ const side=["나스닥 종합","금","WTI"].map(name=>records.find(x=>x.name===name)).filter(Boolean);
+ const move=x=>x===0?"보합":Math.abs(x).toFixed(2)+"% "+(x>0?"상승":"하락");
+ const direction=(a,b)=>a*b<0?"한·미 증시, 엇갈린 흐름":a*b===0?"한·미 증시 마감 동향":"한·미 증시 동반 "+(a>0?"상승":"하락");
+ const valid=[0,1].every(i=>Number.isFinite(Q[i][2]));
+ const same=Q[0][3]===Q[1][3];
+ const title=valid&&same?direction(Q[0][2],Q[1][2]):"한·미 시장의 최근 흐름";
+ const date=i=>esc((Q[i][3]||"").slice(5).replace("-","/"));
+ const copy=valid?date(0)+" 코스피는 "+move(Q[0][2])+", "+date(1)+" S&P 500은 "+move(Q[1][2])+"으로 마감했습니다. ":"";
+ const rates=[3,4].filter(i=>Number.isFinite(Q[i][2])).map(i=>date(i)+" "+(i===3?"한국":"미국")+" 10년물 "+(Q[i][2]===0?"보합":Math.abs(Q[i][2]).toFixed(1)+"bp "+(Q[i][2]>0?"상승":"하락"))).join(" · ");
+ const month=["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][+D.updated.slice(5,7)-1];
+ $("#lead").innerHTML='<div class="mast"><div class="edition">ECONOMIC RESEARCH　 /　 '+month+' '+esc(D.updated.slice(0,4))+'</div><h1>The Market Brief</h1></div><div class="lead"><div class="story"><div class="edition">MARKET NOTE</div><h2>'+title+'</h2><p>'+copy+'</p><p>'+rates+'</p>'+side.map(r=>'<a href="'+url(r)+'" class="sideQuote"><b>'+esc(r.name==="금"?"금 선물":r.name==="WTI"?"WTI 선물":r.name)+'</b>'+spark((r.x.series||[]).slice(-30).map(x=>x[1]),74,28)+'<strong>'+fmtVal(r.x.value)+'</strong>'+fmtChg(r.x.d1)+'</a>').join("")+'</div><div id="reportChart"></div></div>';
+ if(!items[selectedMarket])selectedMarket=items.findIndex(Boolean);
+ const chart=$("#reportChart");
+ function update(){
+ const i=selectedMarket,r=items[i];if(!r){chart.textContent="시세 자료를 확인할 수 없습니다.";return;}
+ const a=Q[i][4].slice(-period).map(p=>p[1]),b=r.id==="rates";
+ chart.innerHTML='<div class="headline"><strong>'+esc(r.name)+'</strong><div class="seg">'+[21,63,126].map((n,k)=>'<button class="'+(period===n?'on':'')+'" data-days="'+n+'" aria-pressed="'+(period===n)+'">'+[1,3,6][k]+'개월</button>').join("")+'</div></div><div class="bigQuote num"><b>'+(Number.isFinite(r.x.value)?fmt(i,r.x.value):"—")+'</b><span>'+fmtChg(r.x.d1,b?"bp":"pct")+(b&&r.x.d1!=null?"bp":"")+'</span></div><div class="headline"><small>'+esc(r.x.date)+' · '+esc(r.source)+' · 최근 '+a.length+'개 관측값</small><a class="fullQuote" href="'+url(r)+'">상세 보기 ›</a></div><div id="leadPlot"></div><div class="facts num">'+(a.length?[["기간 최저",Math.min(...a)],["기간 평균",a.reduce((s,x)=>s+x,0)/a.length],["기간 최고",Math.max(...a)]].map(([n,v])=>'<div><small>'+n+'</small><b>'+fmt(i,v)+'</b></div>').join(""):"")+'</div>';
+ $("#leadPlot").innerHTML=a.length>1?line(i):"차트 자료 부족";
+ $("#home").querySelectorAll("[data-market]").forEach(el=>el.setAttribute("aria-pressed",String(+el.dataset.market===i)));
+ }
+ update();
+ chart.onclick=e=>{const key=e.target.closest("[data-days]");if(key){selectedPeriod=+key.dataset.days;renderLead(items,records,url)}};
+ $("#home").querySelectorAll("[data-market]").forEach(el=>el.onclick=()=>{
+ selectedMarket=+el.dataset.market;update();
+ if(innerWidth<=900)chart.scrollIntoView({block:"center"});
+ });
+}
 function renderHome(){
  const records=TABS.map(([id,name])=>({id,name}));
  const add=(id,x,key,alias="",source="")=>records.push({id,name:x.name,key,alias,source,x});
@@ -892,27 +985,31 @@ function renderHome(){
  const nowKR=new Date(Date.now()+32400000).toISOString(),today=nowKR.slice(0,10);
  const events=(D.calendar?.events||[]).filter(e=>e.date>today||(e.date===today&&(!/^\d\d:\d\d$/.test(e.time)||e.time>=nowKR.slice(11,16)))).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,5);
  const news=(D.news||[]).flatMap(c=>(c.clusters||[]).slice(0,1).map(k=>({...k,cat:c.name}))).sort((a,b)=>b.outlets-a.outlets).slice(0,5);
- $("#home").innerHTML='<div class="eyebrow">MARKET BRIEF</div><h2>시장 한눈에</h2><p class="sub">각 시장의 최근 관측값과 직전 관측일 대비 변화입니다. 실시간 시세와 다를 수 있습니다.</p>'+
+ $("#home").innerHTML='<div id="lead"></div>'+
  '<div class="quotes">'+items.map((r,i)=>{
  if(!r)return '<div class="card">자료 없음 · '+["코스피","S&P 500","원/달러","국고 10년","美 10년","원/헤알"][i]+'</div>';
  const x=r.x,b=r.id==="rates";
- return '<a class="card quote" href="'+url(r)+'"><strong>'+esc(r.name)+' ›</strong><b class="num">'+(x.value==null?"–":b?fmtRate(x.value)+"%":x.value.toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:2})+(r.id==="fx"?"원":""))+'</b>'+fmtChg(x.d1,b?"bp":"pct")+(b&&x.d1!=null?"bp":"")+'<small>'+esc(x.date)+' · '+esc(r.source)+'</small></a>';
+ return '<button class="card quote" data-market="'+i+'"><strong>'+esc(r.name)+'</strong><b class="num">'+(x.value==null?"–":b?fmtRate(x.value)+"%":x.value.toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:2})+(r.id==="fx"?"원":""))+'</b>'+fmtChg(x.d1,b?"bp":"pct")+(b&&x.d1!=null?"bp":"")+'<small>'+esc(x.date)+' · '+esc(r.source)+'</small></button>';
  }).join("")+'</div><div id="pulse"></div><div class="grid g2"><div class="card"><h3><a href="#calendar">다가오는 일정 ›</a></h3>'+
  (events.map((e,i)=>'<button class="entry" data-event="'+i+'"><small>'+esc(e.date.slice(5))+' '+esc(e.time)+' KST · '+esc(e.country)+'</small>'+esc(e.title)+'</button>').join("")||"등록된 일정이 없습니다.")+'</div><div class="card"><h3><a href="#issues">분야별 주요 보도 ›</a></h3>'+
  (news.map(k=>'<a class="entry" target="_blank" rel="noopener" href="'+esc(k.link)+'"><small>'+esc(k.cat)+' · '+esc(k.latest)+'</small>'+esc(k.title)+'</a>').join("")||"보도 자료가 없습니다.")+'</div></div>';
- $("#home").insertAdjacentHTML("afterbegin",'<div class="quick"><a href="#brazil">브라질 국채 2037 ›</a><a href="#styles">주식 스타일과 참여도 ›</a><a href="#history">수집 이력 ›</a></div>');
+ renderLead(items,records,url);
+ $("#pulse").insertAdjacentHTML("beforebegin",'<p class="sub">최근 관측일 기준 · 직전 관측값 대비 변화입니다. 실시간 시세와 다를 수 있습니다.</p>');
+ $("#pulse").insertAdjacentHTML("afterend",'<div class="quick"><a href="#brazil">브라질 국채 2037 ›</a><a href="#styles">주식 스타일과 참여도 ›</a><a href="#history">수집 이력 ›</a></div>');
  $("#home").querySelectorAll("[data-event]").forEach(b=>b.onclick=()=>calDetail(events[+b.dataset.event]));
  const q=$("#find"),box=$("#results"),norm=s=>s.toLowerCase().replace(/[\s_/·]/g,"");
  q.oninput=q.onfocus=()=>{
  const term=norm(q.value);box.hidden=!term;if(!term){box.innerHTML="";return;}
  const matches=records.filter(r=>norm(r.name+" "+(r.alias||"")).includes(term));
- box.innerHTML=matches.map(r=>'<a class="entry" href="'+url(r)+'">'+esc(r.name)+' · '+TABS.find(t=>t[0]===r.id)[1]+'</a>').join("")||"검색 결과가 없습니다.";
+ box.innerHTML=matches.map(r=>'<a class="entry" href="'+url(r)+'">'+esc(r.name)+' · '+(TABS.find(t=>t[0]===r.id)?.[1]||"수집 이력")+'</a>').join("")||"검색 결과가 없습니다.";
  };
  box.onclick=e=>{box.hidden=true;q.value="";if(e.target.hash===location.hash)route()};
  q.onkeydown=e=>{if(e.key==="Escape")box.hidden=true;if(e.key==="Enter")box.querySelector("a")?.click()};
 }
 document.addEventListener("click",e=>{if(!e.target.closest(".lookup"))$("#results").hidden=true});
 
+let redrawTimer;
+window.addEventListener("resize",()=>{clearTimeout(redrawTimer);redrawTimer=setTimeout(()=>{if(D&&$("#home").classList.contains("on")){renderHome();renderConditions()}},180)});
 function renderAll(){ if(!D) return;
   const t=new Date(D.updated); const ts=D.updated.slice(0,16).replace("T"," ").replace(/-/g,".");
   $("#stamp").textContent=`수집 ${ts.slice(5)} KST ›`;
