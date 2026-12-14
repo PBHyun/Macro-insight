@@ -2167,5 +2167,23 @@
 "forecast": "-0.1%",
 "previous": "-0.3%",
 "actual": null
+},
+"2026-12-14T04:02:00-05:00|CNY|M2 Money Supply y/y": {
+"date": "2026-12-14T04:02:00-05:00",
+"country": "CNY",
+"title": "M2 Money Supply y/y",
+"impact": "Low",
+"forecast": "7.1%",
+"previous": "7.1%",
+"actual": null
+},
+"2026-12-14T04:02:00-05:00|CNY|New Loans": {
+"date": "2026-12-14T04:02:00-05:00",
+"country": "CNY",
+"title": "New Loans",
+"impact": "Low",
+"forecast": "220B",
+"previous": "-100B",
+"actual": null
 }
 }
