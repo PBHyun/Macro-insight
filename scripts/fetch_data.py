@@ -461,10 +461,17 @@ def build_conditions(previous):
         names = ecos_item_codes("817Y002")
         code = next(v for k, v in names.items() if "회사채" in k and "3년" in k and "AA-" in k)
         return (kr(code) - kr(names["국고채(3년)"])).dropna() * 100
-    codes = ["WRESBAL", "KRBASE", "DFEDTARL", "DFEDTARU", "DGS3MO", "DGS2", "DFII10", "T10Y2Y", "T10Y3M", "KRCREDIT", "NFCI"]
+    # ECOS 817Y002 daily annual percentage rates. Keep dates for same-day spreads.
+    funding_rates = {
+        "KRKOFR": "010901000", "KRCP91": "010503000", "KRCD91": "010502000",
+        "KRMSB91": "010400000", "KRKORIBOR12": "010152000", "KRMSB1Y": "010400001",
+    }
+    codes = [*funding_rates, "WRESBAL", "KRBASE", "DFEDTARL", "DFEDTARU", "DGS3MO", "DGS2", "DFII10", "T10Y2Y", "T10Y3M", "KRCREDIT", "NFCI"]
     for code in codes:
         try:
-            if code == "KRBASE":
+            if code in funding_rates:
+                series = kr(funding_rates[code])
+            elif code == "KRBASE":
                 series = kr("0101000", "722Y001")
             elif code == "KRCREDIT":
                 series = credit()
