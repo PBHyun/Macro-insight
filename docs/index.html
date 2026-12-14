@@ -400,6 +400,24 @@ main section:not(#home) h2{font-size:25px;letter-spacing:-.8px}
 #flowMenu{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px}#flowMenu button{font:inherit;font-size:14px;background:var(--panel);border:1px solid var(--line);border-radius:5px;color:var(--ink);padding:10px;cursor:pointer}
 #flowMenu button[aria-pressed=true]{color:var(--bg);background:var(--ink)}#flows details{border-top:1px solid var(--line);padding:12px 0}#flows summary{line-height:1.6}#flows td:first-child,#flows th:first-child{text-align:left}#flows td,#flows th{padding:11px 8px}#flows small{color:var(--ink2)}
 .indrow{display:grid;grid-template-columns:1.6fr 1fr 55px;gap:10px;align-items:center;font-size:13px;margin:8px 0}.indrow progress{width:100%;accent-color:var(--accent);height:10px}#styles [id],#reserves{scroll-margin-top:120px}#flows .card,#flows .metric{min-width:0}
+#flowPlots,.visual{min-width:0}#flowPlots{margin-bottom:16px;gap:14px}#flowPlots:empty{display:none}
+#flowMetrics{align-items:stretch;gap:14px}#flowReserve p{margin:4px 0 10px}
+.visualHead,.visualValue{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.visualHead select,.vPeriods button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:4px;font:inherit;font-size:13px;cursor:pointer;padding:7px;max-width:100%}
+.visualHead select{font-weight:700;font-size:14px}
+.vPeriods{display:flex;gap:3px}.vPeriods button{font-size:12px;padding:7px 8px}.vPeriods button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.visualValue{margin:12px 0 4px}.visualValue strong{font-size:21px;letter-spacing:-.5px}.visualValue small,.vNote{font-size:12px;color:var(--ink2)}
+.visualPlot{height:184px;position:relative;margin:10px 0 4px}#flowReserve .visualPlot{height:122px}
+.flowGauge{position:relative;background:linear-gradient(to right,var(--down) 40%,var(--line2) 40% 60%,var(--up) 60%);height:8px;margin:22px 5px 8px;border-radius:5px}.flowGauge i{position:absolute;width:4px;height:19px;top:-6px;background:var(--ink);transform:translateX(-50%);box-shadow:0 0 0 2px var(--panel);border-radius:4px}
+.gScale{display:grid;grid-template-columns:1fr 20% 20% 1fr;text-align:center;color:var(--ink2);font-size:12px;margin-bottom:12px}.gScale span:first-child{text-align:left}.gScale span:last-child{text-align:right}
+.balanceRow{display:grid;grid-template-columns:minmax(78px,28%) 1fr minmax(68px,17%);align-items:center;gap:8px;font-size:13px;padding:5px 0;font-variant-numeric:tabular-nums}
+.balanceRow>div{height:10px;background:var(--panel2);position:relative}.balanceRow>div:after{content:"";position:absolute;left:50%;top:-3px;height:16px;width:1px;background:var(--ink3)}
+.balanceRow i{position:absolute;top:0;height:100%;background:currentColor}.balanceRow b{text-align:right}.balanceRow span{overflow-wrap:anywhere}
+.relativePlot{margin:12px 0 20px}.relativePlot .balanceRow{padding:4px 0}
+#flowPlots>.card:only-child{grid-column:1/-1}
+@media(max-width:850px){#flowMetrics,#flowPlots{grid-template-columns:minmax(0,1fr)}.visualPlot{height:160px}.balanceRow{font-size:12px;gap:5px}.vPeriods button{min-height:34px}}
+
+@media(min-width:851px){#flowReserve .visualPlot{height:192px}}
 </style>
 </head>
 <body>
@@ -423,7 +441,7 @@ main section:not(#home) h2{font-size:25px;letter-spacing:-.8px}
 <div class="creditlinks"><a href="https://fred.stlouisfed.org/series/BAMLH0A0HYM2" target="_blank" rel="noopener">하이일드 OAS ↗</a><a href="https://fred.stlouisfed.org/series/BAMLC0A0CM" target="_blank" rel="noopener">투자등급 OAS ↗</a></div></section>
   <section id="fx"><h2>환율</h2><div class="sub">원/헤알 = 원/달러 ÷ 달러/헤알 교차환율. 행을 누르면 1년 차트가 열립니다.</div><div class="card"><div class="tw" id="fx-body"></div></div></section>
   <section id="assets"><h2>주식 · 원자재 · 코인</h2><div class="sub">금·원유 등 원자재는 근월물 선물 기준. 행을 누르면 1년 차트가 열립니다.</div><div class="grid" id="assets-body"></div></section>
-  <section id="flows"><div class="eyebrow">CAPITAL FLOWS</div><h2>자금동향</h2><p id="flowStatus" class="sub" role="status"></p><div class="grid g2" id="flowMetrics"></div><div id="flowContent" hidden><div id="flowMenu"></div><div id="flowPanel" class="card"></div></div></section>
+  <section id="flows"><div class="eyebrow">CAPITAL FLOWS</div><h2>자금동향</h2><p id="flowStatus" class="sub" role="status"></p><div class="grid g2" id="flowMetrics"></div><div id="flowContent" hidden><div id="flowMenu"></div><div id="flowPlots" class="grid g2"></div><div id="flowPanel" class="card"></div></div></section>
   <section id="sentiment"><div class="hd"><div><div class="eyebrow">Sentiment</div><h2>시장 심리</h2><div class="sub" style="margin:0">VIX · 공포탐욕 지수(0 극단적 공포 ~ 100 극단적 탐욕)</div></div>
     <div class="seg" id="sent-y"><button data-v="1">1년</button><button data-v="3" class="on">3년</button><button data-v="5">5년</button><button data-v="10">10년</button></div></div>
     <div class="sg4" id="sentiment-body"></div></section>
@@ -477,7 +495,7 @@ function fmtChg(v,mode){ if(v==null) return '<span class="muted">–</span>';
   $("#theme").onclick=()=>{ const n=document.documentElement.dataset.theme==="light"?"dark":"light";
     document.documentElement.dataset.theme=n;label(); try{localStorage.setItem("mm-theme",n)}catch(e){}
     const opened=Array.from(document.querySelectorAll("tr.row.open[data-k]")).map(row=>[row.closest("section").id,row.dataset.k]);
-    Object.values(charts).forEach(c=>c.destroy()); for(const k in charts) delete charts[k]; renderAll(); for(const [id,k] of opened)document.querySelector("#"+id+" tr[data-k=\""+k+"\"]")?.click(); if(location.hash==="#brazil")renderBrazil();if(location.hash==="#history")renderHistory(); }; })();
+    Object.values(charts).forEach(c=>c.destroy()); for(const k in charts) delete charts[k]; renderAll();if(D)renderFlows(); for(const [id,k] of opened)document.querySelector("#"+id+" tr[data-k=\""+k+"\"]")?.click(); if(location.hash==="#brazil")renderBrazil();if(location.hash==="#history")renderHistory(); }; })();
 
 /* ── nav ── */
 $("#nav").innerHTML=TABS.map(([id,n])=>`<a href="#${id}" data-id="${id}">${n}</a>`).join("");
@@ -493,7 +511,7 @@ function route(){
  if(match){SECS[match[1]].sel=match[2];renderSector(match[1]);target="sec-"+match[1]}
  if(["usStyle","krBeta","sectorBox","sec-us","sec-kr"].includes(target))document.getElementById(target)?.scrollIntoView();
  }
- if(ok==="flows"&&flowSource)flowSelect(key);
+ if(ok==="flows"&&flowSource){flowSelect(key);charts.vReserve?.resize()}
  if(D&&ok==="home"&&$("#leadPlot")){renderHome();renderConditions()}
  if(D&&ok==="brazil")renderBrazil();if(D&&ok==="history")renderHistory();
  document.querySelectorAll(".metric.focused").forEach(el=>el.classList.remove("focused"));
@@ -894,6 +912,13 @@ function renderStyles(){
  const pair=aligned(x.s||[],benchmark),excess=styleStats(pair,63)?.excess,beta=styleStats(pair,120)?.beta,date=pair.at(-1)?.[0];
  return {excess,html:'<tr><td><b>'+esc(x.name)+'</b> · '+esc(x.ticker)+'</td>'+[21,63,126].map(n=>'<td>'+fmtChg(styleStats(pair,n)?.ret)+'</td>').join("")+'<td>'+fmtChg(excess).replace("%","%p")+'</td><td>'+(beta==null?"—":beta.toFixed(2))+'</td><td>'+esc(date||"미수신")+(date&&date!==kr.asof?" · 기준일 확인":"")+'</td></tr>'};
  });
+ const styleCompare=Object.entries(STYLE_NAMES).filter(([t])=>t!=="SPY").map(([t,n])=>[n,styleStats(aligned(r[t]?.s||[],base),63)?.excess]);
+ const krCompare=items.filter(x=>x.ticker!==kr.bench).map(x=>[x.name,styleStats(aligned(x.s||[],benchmark),63)?.excess]).filter(x=>flowNum(x[1])).sort((a,b)=>b[1]-a[1]);
+ for(const [id,rows,caption] of [["usStyle",styleCompare,"3개월 SPY 대비 초과수익률"],["krBeta",krCompare.length>8?[...krCompare.slice(0,4),...krCompare.slice(-4)]:krCompare,"3개월 KODEX 200 대비 초과수익률"+(krCompare.length>8?" · 상하위 각 4개":"")]]){
+ const card=document.getElementById(id),bars=balanceBars(rows,"%p");
+ card.querySelector(".relativePlot")?.remove();
+ if(bars)card.querySelector(".tw").insertAdjacentHTML("beforebegin",'<div class="relativePlot"><div class="sub">'+caption+'</div>'+bars+'</div>');
+ }
  $("#krRows").innerHTML=local.sort((a,b)=>(b.excess??-Infinity)-(a.excess??-Infinity)).map(x=>x.html).join("")||'<tr><td colspan="7">자료 미수신</td></tr>';
  $("#styleRows").innerHTML=Object.entries(STYLE_NAMES).map(([t,name])=>{
  const pair=aligned(r[t]?.s||[],base),date=pair.at(-1)?.[0],beta=styleStats(pair,120)?.beta;
@@ -1053,7 +1078,8 @@ function liquidityCard(source,expired){
  return [name,amount(v,1,2,true),String(w)];
  });
  const score=den===8&&!expired?Math.round(10*(50+50*sum/den))/10:null;
- return '<div class="card"><h3>미국 유동성 · 드러켄밀러식</h3><div class="fig">'+(score==null?"산출 보류":score.toFixed(1)+' / 100 · '+(score>=60?'확장':score>=40?'중립':'수축'))+'</div><p class="sub">'+(score==null?"최신 지표 6개가 모두 필요합니다.":"40점 미만 수축 · 60점 이상 확장")+'</p><details><summary>산정 기준과 지표별 신호</summary>'+flowTable(["지표","신호","가중치"],rows)+'<p class="sub">50 + 신호의 가중평균 × 50. 지급준비금은 잔액(3조 달러 기준 ±0.3조)과 13주 변화율(±5%)을 각각 −1~+1로 제한한 뒤 평균합니다. 3조 달러와 구간 경계는 모델 가정이며 연준 공식 기준이 아닙니다.</p></details></div>';
+ const signals=factors.map(([name,w],i)=>[name,i===1?(r.stale?null:r.signal):parts.find(x=>x.name?.startsWith(name))?.signal]);
+ return '<div class="card" data-score="'+(score??"")+'"><h3>미국 유동성 · 드러켄밀러식</h3><div class="fig">'+(score==null?"산출 보류":score.toFixed(1)+' / 100 · '+(score>=60?'확장':score>=40?'중립':'수축'))+'</div><p class="sub">'+(score==null?"최신 지표 6개가 모두 필요합니다.":"40점 미만 수축 · 60점 이상 확장")+'</p>'+(score==null?'':'<div class="sub">지표별 신호　−1 수축 / +1 확장</div>'+balanceBars(signals,""))+'<details><summary>산정 기준과 지표별 신호</summary>'+flowTable(["지표","신호","가중치"],rows)+'<p class="sub">50 + 신호의 가중평균 × 50. 지급준비금은 잔액(3조 달러 기준 ±0.3조)과 13주 변화율(±5%)을 각각 −1~+1로 제한한 뒤 평균합니다. 3조 달러와 구간 경계는 모델 가정이며 연준 공식 기준이 아닙니다.</p></details></div>';
 }
 function bdcContent(b){
  const list=b?.rows||[],sectors=r=>Object.entries(r.mix?.ind||{}).filter(([,v])=>flowNum(v)).sort((a,b)=>b[1]-a[1]);
@@ -1087,16 +1113,103 @@ function flowPanel(f,key){
  return '<h3>미국 사모대출 · BDC 업종 비중</h3>'+bdcContent(f.credit?.bdc);
 }
 
+// Use reported observations only. Keep the source tables available under each view.
+const visualState={};
+function balanceBars(rows,unit){
+ const sorted=rows.filter(x=>flowNum(x[1])).sort((a,b)=>b[1]-a[1]);
+ const max=Math.max(...sorted.map(x=>Math.abs(x[1])))||1;
+ return sorted.map(([n,v])=>'<div class="balanceRow"><span>'+esc(n)+'</span><div><i class="'+cls(v)+'" style="width:'+Math.abs(v)/max*50+'%;'+(v<0?'right':'left')+':50%"></i></div><b>'+amount(v,1,2,true,unit)+'</b></div>').join("");
+}
+function drawVisual(root,id,series,unit,opts={}){
+ const valid=series.map(x=>({...x,points:(x.points||[]).filter(p=>p&&flowNum(p[1])&&flowNum(Date.parse(p[0])))})).filter(x=>x.points.length);
+ if(!valid.length)return;
+ const state=visualState[id]??={idx:0,days:opts.days||183};
+ const box=document.createElement("div");box.className="visual"+(opts.embed?"":" card");root.appendChild(box);
+ function refresh(){
+ const item=valid[state.idx]||valid[0],data=item.points;
+ const long=Date.parse(data.at(-1)[0])-Date.parse(data[0][0])>100*MS;
+ const points=long?cutDays(data,state.days):data;
+ const [date,last]=points.at(-1),delta=last-points[0][1],dp=opts.dp??2;
+ const title=valid.length===1?'<b>'+esc(item.name)+'</b>':'<select aria-label="'+esc(opts.label)+'">'+valid.map((x,i)=>'<option value="'+i+'" '+(x===item?'selected':'')+'>'+esc(x.name)+'</option>').join("")+'</select>';
+ const controls=long?'<div class="vPeriods">'+[[91,"3개월"],[183,"6개월"],[365,"1년"],...(Date.parse(data.at(-1)[0])-Date.parse(data[0][0])>400*MS?[[99999,"전체"]]:[])].map(([n,t])=>'<button data-days="'+n+'" aria-pressed="'+(n===state.days)+'">'+t+'</button>').join("")+'</div>':"";
+ charts[id]?.destroy();delete charts[id];
+ box.innerHTML='<div class="visualHead">'+title+controls+'</div>'+(opts.embed?'':'<div class="visualValue"><strong>'+amount(last,1,dp,false,' '+unit)+'</strong>'+(points.length>1&&!opts.bar?'<small>기간 변화 '+amount(delta,1,dp,true)+'</small>':'')+'</div>')+
+ '<div class="visualPlot"><canvas id="'+id+'" role="img" aria-label="'+esc(item.name+' 추이 · '+unit)+'"></canvas></div><div class="vNote">'+esc(points[0][0])+' – '+esc(date)+' · '+points.length+'회'+(opts.note?' · '+esc(opts.note):'')+'</div>';
+ box.querySelector("select")?.addEventListener("change",e=>{state.idx=Number(e.target.value);refresh()});
+ box.querySelectorAll("button").forEach(b=>b.onclick=()=>{state.days=+b.dataset.days;refresh()});
+ const plot=box.querySelector(".visualPlot");
+ if(points.length<2||typeof Chart==="undefined"){plot.textContent=points.length<2?"추이를 보려면 관측값이 2개 이상 필요합니다.":"차트를 불러오지 못했습니다.";plot.style.height="auto";return}
+ const color=css(opts.bar?"--up":opts.color||"--chart");
+ tsChart(box.querySelector("canvas"),[{label:item.name,points,color,w:2}],{bar:opts.bar,refs:opts.refs||[],endLabel:false,unit:" "+unit,fmt:v=>v.toLocaleString("ko-KR",{maximumFractionDigits:dp})});
+ const ch=charts[id],ds=ch.data.datasets[0];
+ ch.options.scales.x.min=Date.parse(points[0][0]);ch.options.scales.x.max=Date.parse(date);
+ const x=ch.options.scales.x;
+ const tickCount=Math.min(points.length,plot.clientWidth<420?4:6);
+ x.ticks.autoSkip=false;
+ x.afterBuildTicks=scale=>{scale.ticks=Array.from({length:tickCount},(_,i)=>({value:Date.parse(points[Math.round(i*(points.length-1)/(tickCount-1))][0])}))};
+ x.ticks.callback=v=>{const d=new Date(v).toISOString();return Date.parse(date)-Date.parse(points[0][0])>200*MS?d.slice(2,7).replace("-","."):d.slice(5,10).replace("-",".")};
+ if(!opts.bar){
+ ds.pointRadius=points.length<=30?2.5:ctx=>ctx.dataIndex===points.length-1?3:0;
+ ds.pointBackgroundColor=color;ds.pointBorderColor=color;ds.pointHoverRadius=4;
+ ds.fill=points.length>5?"start":false;ds.backgroundColor=hexA(color,.085);
+ }else ds.barThickness=Math.min(32,Math.max(3,Math.floor(plot.clientWidth*.45/points.length)));
+ ch.update("none");
+ }
+ refresh();
+}
+function visualOverview(score){
+ if(score!=null)$("#flowMetrics .fig").insertAdjacentHTML("afterend",'<div class="flowGauge"><i style="left:'+score+'%"></i></div><div class="gScale"><span>0</span><span>40</span><span>60</span><span>100</span></div>');
+ const data=(D.conditions?.WRESBAL?.series||[]).filter(p=>flowNum(p[1])).map(([d,v])=>[d,v/1e6]);
+ drawVisual($("#flowReserve"),"vReserve",[{name:"주간 잔액",points:data}],"조 달러",{embed:true,refs:[3],note:"점선은 모델 기준 3조 달러",dp:3,color:"--accent"});
+}
+function visualPanels(f,key){
+ const root=$("#flowPlots");
+ Object.keys(charts).filter(k=>k.startsWith("vPanel")).forEach(k=>{charts[k].destroy();delete charts[k]});
+ root.replaceChildren();
+ const series=(name,x)=>({name,points:x?.series});
+ const add=(n,items,unit,opts)=>drawVisual(root,"vPanel"+key+n,items,unit,opts);
+ const bars=(title,rows,unit,note)=>{
+ const b=balanceBars(rows,unit);
+ if(b)root.insertAdjacentHTML("beforeend",'<div class="card"><h3>'+title+'</h3><p class="sub">'+esc(note)+'</p>'+b+'</div>');
+ };
+ if(key==="kr"){
+ const k=f.kr||{};
+ add(1,[series("투자자예탁금",k.deposit)],"조 원");
+ add(2,[series("신용융자",k.credit),series("CMA 잔액",k.cma)],"조 원",{label:"신용융자 또는 CMA",color:"--accent"});
+ const funds=k.funds?.rows||[];
+ add(3,funds.map(x=>series(x.name,x)),"조 원",{label:"펀드 유형",note:"펀드 순자산 · 평가손익 포함"});
+ bars("국내 펀드 순자산 변화",funds.filter(x=>x.name!=="전체"&&flowNum(x.chg20)).map(x=>[x.name,x.chg20/1e12]),"", (k.funds?.asof||"")+" · 20거래일 · 조 원 · 평가손익 포함");
+ }else if(key==="us"){
+ const c=f.ici?.combined,m=f.ici?.mmf;
+ const labels={Equity:"주식",Bond:"채권",Total:"전체",Domestic:"미국 주식",World:"해외 주식",Hybrid:"혼합",Commodity:"원자재"};
+ add(1,Object.entries(labels).map(([k,n])=>({name:n+" 주간 순유입",points:(c?.dates||[]).map((d,i)=>[d,flowNum(c.rows?.[k]?.[i])?c.rows[k][i]/1000:null])})),"십억 달러",{bar:true,label:"미국 펀드 유형",refs:[0],note:"ICI · 양수 유입 / 음수 유출"});
+ add(2,[{name:m?.src?.includes("FRED")?"미국 개인 MMF":"미국 MMF 잔액",points:(m?.dates||[]).map((d,i)=>[d,m.total?.[i]])}],"십억 달러",{color:"--accent"});
+ }else if(key==="cftc"){
+ const rows=f.cftc?.rows||[];
+ for(const [i,list] of [rows.slice(0,4),rows.slice(4)].entries())add(i,list.map(x=>series(x.name,x)),"계약",{label:"선물 계약 선택 "+(i+1),dp:0,refs:[0],days:365,note:"레버리지 펀드 순매수 잔고"});
+ }else if(key==="bdc"){
+ const rows=f.credit?.bdc?.rows||[];
+ add(1,rows.map(x=>series(x.ticker+" 주당 NAV",x)),"달러",{label:"BDC 선택",days:99999,note:"SEC 공시 · 주당 순자산"});
+ bars("주당 NAV 전분기 대비",rows.filter(x=>flowNum(x.qoq)).map(x=>[x.ticker,x.qoq*100]),"%","회사별 최신 공시 기준 · 결산일은 아래에서 확인");
+ }else if(key==="etf"){
+ const rows=(f.etf?.buckets||[]).filter(x=>x.ok);
+ for(const [field,name] of [["f4w","4주"],["f1w","1주"]])bars("대표 ETF "+name+" 순유입 추정",rows.filter(x=>flowNum(x[field])).map(x=>[x.name,x[field]/1e9]),"",(f.etf?.asof||"")+" · 십억 달러");
+ }
+}
+
 let flowSource=null,flowState="loading";
 const flowKeys={kr:"국내 자금",us:"미국 펀드·MMF",etf:"미국 ETF",cftc:"선물 포지션",bdc:"BDC 업종"};
 function flowSelect(key){
  if(!Object.hasOwn(flowKeys,key))key="kr";
  try{$("#flowPanel").innerHTML=flowPanel(flowSource.flows,key)}catch{$("#flowPanel").textContent="해당 자료 형식을 확인할 수 없습니다."}
+ try{visualPanels(flowSource.flows,key)}catch(e){console.error(e)}
  document.querySelectorAll("#flowMenu button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.key===key)));
 }
 function renderFlows(){
  const s=flowSource,age=Date.now()-Date.parse(s?.generated?.replace(" ","T")+":00+09:00"),expired=!flowNum(age)||age>72*3600000;
  $("#flowMetrics").innerHTML=liquidityCard(s?.liquidity,expired)+reserveCard().replace('id="reserves"','id="flowReserve"').replace('href="#flows">유동성 점수','href="#rates/reserves">금리 보기');
+ const reading=$("#flowMetrics [data-score]").dataset.score;
+ try{visualOverview(reading===""?null:Number(reading))}catch(e){console.error(e)}
  $("#flowStatus").innerHTML=s?'공개 집계 · '+esc(s.generated)+' KST'+(expired?" · 갱신 지연":"")+' · 기준일은 항목별로 다릅니다.':flowState==="loading"?"자금 자료를 불러오는 중…":'최신 공개 자료를 불러오지 못했습니다. <button class="btn" id="flowRetry">다시 시도</button>';
  if($("#flowRetry"))$("#flowRetry").onclick=loadFlows;
  $("#flowContent").hidden=!s;
