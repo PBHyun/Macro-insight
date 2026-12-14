@@ -417,7 +417,7 @@ def build_conditions(previous):
         names = ecos_item_codes("817Y002")
         code = next(v for k, v in names.items() if "회사채" in k and "3년" in k and "AA-" in k)
         return (kr(code) - kr(names["국고채(3년)"])).dropna() * 100
-    codes = ["KRBASE", "DFEDTARL", "DFEDTARU", "DGS3MO", "DGS2", "DFII10", "T10Y2Y", "T10Y3M", "KRCREDIT", "NFCI"]
+    codes = ["WRESBAL", "KRBASE", "DFEDTARL", "DFEDTARU", "DGS3MO", "DGS2", "DFII10", "T10Y2Y", "T10Y3M", "KRCREDIT", "NFCI"]
     for code in codes:
         try:
             if code == "KRBASE":
@@ -596,6 +596,7 @@ def build_sectors() -> dict:
             code = t.replace(".KS", "")
             items.append({"ticker": code, "name": name, "pname": _kr_etf_name(code) if kr else None, **st,
                           "s": [[d, _sig(v)] for d, v in compress(s, 4, 400, 2)],
+                          "daily": [[d.strftime("%Y-%m-%d"), round(float(v), 4)] for d, v in s.dropna().sort_index().tail(260).items()],
                           "holdings": holder(t) if t != bench else []})
         b = next((x for x in items if x["ticker"] == bench.replace(".KS", "")), None)
         for it in items:
