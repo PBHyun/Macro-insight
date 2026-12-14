@@ -437,6 +437,17 @@ main section:not(#home) h2{font-size:25px;letter-spacing:-.8px}
 #krFocus{scroll-margin-top:128px}#krFocus .card{min-width:0}#krFocus a{color:var(--accent)}
 #flowMetrics[hidden],#flowPlots[hidden],#flowPanel[hidden]{display:none}
 @media(max-width:800px){#krTiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#krTiles button{padding:10px;font-size:14px}#krTiles strong{font-size:20px}#krTiles small{font-size:11px}#krFocus{grid-template-columns:minmax(0,1fr);scroll-margin-top:10px}}
+#krTiles .krBrief{display:block;color:var(--ink2);font-size:13px;line-height:1.45;margin:5px 0 8px}
+#krTiles button{display:flex;flex-direction:column;align-items:stretch}
+#krTiles .krBrief+small{margin-top:auto}
+.krReading{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:18px;line-height:1.65;font-size:14px}
+.krReading h3{margin:0 0 12px;font-size:16px}
+.krReading>div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.krReading>div>div{border:1px solid var(--line);border-radius:5px;padding:10px 13px}
+.krReading .matches{background:var(--panel2);border-color:var(--accent)}
+.krReading .matches small{font-size:12px;color:var(--accent);font-weight:600;margin-left:10px}
+.krReading p{margin:3px 0 0}.krReading>p{margin-top:12px;color:var(--ink2)}.krReading>p b{margin-right:5px;color:var(--ink)}
+@media(max-width:720px){.krReading{padding:13px}.krReading>div{grid-template-columns:1fr;gap:7px}#krTiles .krBrief{font-size:12px}.krReading h3{font-size:15px}}
 </style>
 </head>
 <body>
@@ -1298,15 +1309,33 @@ function krIndicators(f){
  return {key,name,measure,freq,points,source,url,date,last,change,label,old,comp:freq==="D"?"20거래일":freq==="M"?"전월":"전분기",dp:["cp","bond"].includes(key)?4:key==="cd"?1:2};
  });
 }
+const krGuide={
+ mmf:["단기 금융상품에 투자하는 펀드","돈을 짧게 맡겨 두려는 수요가 커졌을 수 있어요.","다른 투자처로 옮기거나 결제에 쓸 돈을 찾았을 수 있어요.","주식 매수로 이어졌는지는 증시 자금 흐름도 확인하세요."],
+ retail:["고객이 증권사에 단기로 맡긴 자금","고객이 단기 운용을 선호하거나 증권사가 높은 금리로 자금을 모았을 수 있어요.","만기 자금을 인출했거나 다른 상품으로 옮겼을 수 있어요.","RP는 증권사가 채권을 팔고 약속한 날에 다시 사는 거래예요. 예금과 RP의 금리 차이도 살펴보세요."],
+ repo:["금융기관끼리 채권을 맡기고 빌린 돈","기관이 단기로 빌려 쓰는 돈이 늘어요. 금리까지 오르면 이자 부담이 커질 수 있어요.","빌릴 필요가 줄었거나 돈을 빌리기 어려워졌을 수 있어요.","잔액이 줄면서 거래 금리가 오르면 자금을 구하기 어려워졌는지 살펴보세요."],
+ fund:["채권형펀드의 자산에서 부채를 뺀 금액","투자금이 들어오거나 보유 채권 가격이 올랐을 수 있어요.","투자자가 돈을 찾거나 보유 채권 가격이 내렸을 수 있어요.","시장금리가 오르면 기존 채권 가격은 대체로 내려가요. 실제 자금 유출입과 구분해 보세요."],
+ bank:["예금 등으로 은행이 조달한 자금","은행이 대출 등에 쓸 자금이 늘어요. 높은 이자를 약속했다면 비용도 커져요.","대출 수요가 그대로라면 은행이 다른 곳에서 돈을 구해야 할 수 있어요.","예금금리와 은행채 발행액을 보면 은행의 자금 조달 방식이 달라졌는지 알 수 있어요."],
+ cp:["기업이 단기로 돈을 빌리기 위해 발행한 어음","기업의 단기 자금 수요가 늘었을 수 있어요. 금리도 오르면 이자 부담이 커져요.","필요한 돈이 줄었거나 신용 우려로 발행이 어려워졌을 수 있어요.","기존 어음을 갚기 위해 새로 발행하기도 해요. 만기 금액과 CP 금리를 함께 보세요."],
+ cd:["은행이 발행하는 양도성예금증서","은행이 단기로 자금을 더 모아요. 발행금리까지 오르면 조달 비용이 커질 수 있어요.","예금으로 자금을 충분히 모았거나 다른 방식으로 돈을 빌렸을 수 있어요.","CD는 다른 사람에게 넘길 수 있는 예금증서예요. 예금 잔액과 CD 금리를 함께 보세요."],
+ bond:["은행이 돈을 빌리기 위해 발행한 채권","시장에 채권 공급이 늘어요. 사려는 수요가 그대로면 금리가 오르고 기존 채권 가격이 내릴 수 있어요.","새 채권 공급이 줄어 기존 채권 가격에 유리할 수 있어요. 만기가 적어서 덜 발행했을 수도 있어요.","발행액에서 만기 상환액을 뺀 순발행액도 살펴보세요. 기존 빚을 갚기 위한 발행이 포함돼요."]
+};
+function explainKr(x){
+ const [,up,down,check]=krGuide[x.key];
+ const change=flowNum(x.change)?Number(x.change.toFixed(x.dp)):null;
+ const period=x.freq==="D"?"20거래일 전":x.comp;
+ const item=(name,copy,active)=>'<div'+(active?' class="matches"':'')+'><b>'+name+'</b>'+(active?'<small>'+period+' 대비 '+(change>0?'증가':'감소')+'</small>':'')+'<p>'+copy+'</p></div>';
+ return '<div class="krReading" aria-live="polite"><h3>'+x.name+' · '+krGuide[x.key][0]+'</h3><div>'+item("늘면",up,change>0)+item("줄면",down,change<0)+'</div><p><b>함께 볼 점</b> '+check+'</p></div>';
+}
+
 function krTile(x){
  const pts=x.points.slice(-44),values=pts.map(p=>p[1]),lo=Math.min(...values),span=Math.max(...values)-lo;
  const bars=values.map((v,i)=>'<rect x="'+((i+.15)*150/values.length)+'" y="'+(32-30*v/(Math.max(...values)||1))+'" width="'+(105/values.length)+'" height="'+(30*v/(Math.max(...values)||1))+'" fill="currentColor"></rect>').join("");
  const line=!x.url&&x.freq==="M"&&values.length?'<svg viewBox="0 0 150 34" preserveAspectRatio="none" aria-hidden="true">'+bars+'</svg>':pts.length>1?'<svg viewBox="0 0 150 34" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.8" vector-effect="non-scaling-stroke" points="'+values.map((v,i)=>[i*148/(pts.length-1)+1,span?31-(v-lo)*28/span:17].join(",")).join(" ")+'"/></svg>':"";
- return '<button data-kr="'+x.key+'" aria-pressed="'+(krPick===x.key)+'"><b>'+x.name+'</b><small>'+x.measure+' · '+x.label(x.date)+'</small><strong>'+amount(x.last,1,x.dp)+'</strong>'+line+'<small>'+x.comp+' '+amount(x.change,1,x.dp,true)+'</small><small>'+(x.old?"이전 자료 · ":"")+(!x.date?(krReleaseState==="loading"&&!x.url?"조회 중":"자료 미수신"):x.url?"자동 수집":"발표자료 · 수동 갱신")+'</small></button>';
+ return '<button data-kr="'+x.key+'" aria-pressed="'+(krPick===x.key)+'"><b>'+x.name+'</b><span class="krBrief">'+krGuide[x.key][0]+'</span><small>'+x.measure+' · '+x.label(x.date)+'</small><strong>'+amount(x.last,1,x.dp)+'</strong>'+line+'<small>'+x.comp+' '+amount(x.change,1,x.dp,true)+'</small><small>'+(x.old?"이전 자료 · ":"")+(!x.date?(krReleaseState==="loading"&&!x.url?"조회 중":"자료 미수신"):x.url?"자동 수집":"발표자료 · 수동 갱신")+'</small></button>';
 }
 function showDomestic(root,f){
  const rows=krIndicators(f);
- root.innerHTML='<div class="krDash"><h3>국내 유동성 <small>조 원</small></h3><p class="sub">잔액과 발행액은 합산하지 않습니다. 카드 선택 시 아래에 추이와 출처가 열립니다. 미니 차트는 최근 최대 44회, 지표별 독립 축입니다.</p><div id="krTiles">'+rows.map(krTile).join("")+'</div><div id="krFocus" class="grid g2"></div></div>';
+ root.innerHTML='<div class="krDash"><h3>국내 유동성 <small>조 원</small></h3><p class="sub">카드를 누르면 늘고 줄 때의 의미를 볼 수 있습니다. 빨강은 증가, 파랑은 감소입니다. 작은 그래프는 지표마다 눈금이 다릅니다.</p><div id="krTiles">'+rows.map(krTile).join("")+'</div><div id="krFocus" class="grid g2"></div></div>';
  function choose(key){
  const x=rows.find(r=>r.key===key);krPick=x.key;
  root.querySelectorAll("[data-kr]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.kr===key)));
@@ -1316,6 +1345,7 @@ function showDomestic(root,f){
  if(x.points.length){
  drawVisual(area,"vPanelDomestic",[{name:x.name+" · "+x.measure,points:x.points}],"조 원",{days:x.freq==="D"?183:99999,dp:x.dp,periodic:x.freq!=="D",bar:!x.url&&x.freq==="M",note:x.url?"자동 수집":"발표자료 · 수동 갱신"});
  }else area.innerHTML='<div class="card"><h3>'+x.name+'</h3>'+(!x.url&&krReleaseState==="loading"?"발표자료를 불러오는 중…":"자료 미수신")+'</div>';
+ area.insertAdjacentHTML("afterbegin",explainKr(x));
  const stockKey={cd:"cdStock",bond:"bankStock"}[x.key],stock=D.krLiquidity?.[stockKey];
  const bal=stock?.series?.at(-1);
  const extra=bal?'<p class="sub">참고 · 예금은행 '+(x.key==="cd"?"CD 순발행":"금융채 발행")+' 말잔 '+amount(bal[1],1,2,false,"조 원")+' ('+esc(bal[0])+(stock.fallback?" · 이전 자료":"")+') · 한국은행 ECOS 104Y013. 월간 총발행액과 집계 범위가 다릅니다.</p>':"";
@@ -1326,7 +1356,7 @@ function showDomestic(root,f){
  choose(krPick);
  if(krReleaseState==="error")root.querySelector(".krDash .sub").insertAdjacentHTML("afterend",'<div class="banner">발표자료를 불러오지 못했습니다. <button class="btn" id="krRetry">다시 시도</button></div>');
  if($("#krRetry"))$("#krRetry").onclick=readReleases;
- $("#krTiles").onclick=e=>{const b=e.target.closest("button");if(b){choose(b.dataset.kr);$("#krFocus").scrollIntoView({block:"nearest"})}};
+ $("#krTiles").onclick=e=>{const b=e.target.closest("button");if(b){choose(b.dataset.kr);$("#krFocus").scrollIntoView({block:"start"})}};
 }
 
 const flowKeys={kr:"국내 유동성",market:"증시 주변자금",liq:"미국 유동성",us:"미국 펀드·MMF",etf:"미국 ETF",cftc:"선물 포지션",bdc:"BDC 업종"};
