@@ -1,0 +1,81 @@
+{
+  "repo": [
+    [
+      "2025-12-31",
+      265.69,
+      "https://www.ebn.co.kr/news/articleView.html?idxno=1697669"
+    ],
+    [
+      "2026-03-31",
+      278.8,
+      "https://biz.newdaily.co.kr/site/data/html/2026/04/29/2026042900061.html"
+    ],
+    [
+      "2026-06-30",
+      273.4,
+      "https://www.hankyung.com/article/2026073049966"
+    ],
+    [
+      "2026-09-30",
+      271.2,
+      "https://www.kif.re.kr/KIF/Publication/OthersDetail.aspx?ControlNo=369074&NodeID=402&PageNo=1&ParentNodeID=0&SearchIndex=0&SearchText=&volumeID=0"
+    ]
+  ],
+  "cp": [
+    [
+      "2026-08-31",
+      46.2474,
+      "https://eiec.kdi.re.kr/policy/materialView.do?code=00&depth1=0000&depth2=&device=mob&num=287544&pg=&pp=&search_txt=&topic=&type=J"
+    ],
+    [
+      "2026-09-30",
+      56.4364,
+      "https://www.news1.kr/finance/financial-policy/6332254"
+    ],
+    [
+      "2026-10-31",
+      73.2028,
+      "https://eiec.kdi.re.kr/policy/materialView.do?code=M0500&depth1=M0000&depth2=&device=mob&num=290500&pg=&pp=&search_txt=&topic=&type=J"
+    ]
+  ],
+  "cd": [
+    [
+      "2026-08-31",
+      2.5,
+      "https://www.seoulfn.com/news/articleView.html?idxno=637654"
+    ],
+    [
+      "2026-09-30",
+      5.3,
+      "https://www.seoulfn.com/news/articleView.html?idxno=642370",
+      "10월 발행액 7.8조 원에서 전월 대비 증가액 2.5조 원을 뺀 추정치"
+    ],
+    [
+      "2026-10-31",
+      7.8,
+      "https://www.seoulfn.com/news/articleView.html?idxno=642370"
+    ],
+    [
+      "2026-11-30",
+      8.9,
+      "https://www.yna.co.kr/view/AKR20261210091000008?input=1195m"
+    ]
+  ],
+  "bond": [
+    [
+      "2026-08-31",
+      6.1894,
+      "https://www.hankyung.com/article/202609303280r"
+    ],
+    [
+      "2026-09-30",
+      11.5732,
+      "https://www.newsprime.co.kr/news/article/?no=752486&sec_no="
+    ],
+    [
+      "2026-10-31",
+      15.1741,
+      "https://www.mt.co.kr/amp/stock/2026/12/01/2026113021002584757"
+    ]
+  ]
+}
