@@ -407,6 +407,50 @@ def fred_release_dates() -> list:
 RATE_SERIES: dict[str, pd.Series] = {}
 
 
+
+def korea_liquidity(previous):
+    """Amounts in KRW trillions. Preserve stocks separately from issuance flows."""
+    from urllib.parse import unquote
+    result = {}
+    for name, code in (("bank", "BCB8"), ("cdStock", "BCB4"), ("bankStock", "BCB7")):
+        try:
+            series = ecos("104Y013", "M", code, (TODAY-timedelta(days=1160)).strftime("%Y%m"),
+                          TODAY.strftime("%Y%m")).dropna().sort_index()
+            points = [[d.strftime("%Y-%m"), round(float(v)/1000, 6)] for d, v in series.items()
+                      if d.strftime("%Y-%m") < TODAY.strftime("%Y-%m") and math.isfinite(v)]
+            if not points or (previous.get(name) and previous[name]["series"][-1][0] > points[-1][0]):
+                raise ValueError("Empty or older data")
+            result[name] = {"series": points, "fallback": False}
+        except Exception:
+            if previous.get(name):
+                result[name] = {**previous[name], "fallback": True}
+            ERRORS.append("국내 유동성 "+code+": ECOS")
+    prior = dict(previous.get("retail", {}).get("series", []))
+    try:
+        key = unquote(os.environ["DATA_GO_KR_KEY"])
+        url = ("https://apis.data.go.kr/1160100/service/GetKofiaStatisticsInfoService/"
+               "getSecuritiesMarketTotalCapitalInfo")
+        rows = get(url, params={"serviceKey": key, "numOfRows": 500, "pageNo": 1,
+                   "resultType": "json", "beginBasDt": (TODAY-timedelta(days=395)).strftime("%Y%m%d")},
+                   timeout=25).json()["response"]["body"]["items"]["item"]
+        fresh = {}
+        for row in rows:
+            d = datetime.strptime(row["basDt"], "%Y%m%d").date()
+            val = row.get("toCstRpchCndBndSlgBal")
+            if val and d <= TODAY:
+                v = float(str(val).replace(",", "")) / 1e12
+                if math.isfinite(v) and v > 0:
+                    fresh[d.isoformat()] = round(v, 6)
+        if not fresh or (prior and max(fresh) < max(prior)):
+            raise ValueError("Empty or older data")
+        result["retail"] = {"series": sorted({**prior, **fresh}.items())[-270:], "fallback": False}
+    except Exception:
+        if prior:
+            result["retail"] = {**previous["retail"], "fallback": True}
+        ERRORS.append("대고객 RP: KOFIA")
+    return result
+
+
 def build_conditions(previous):
     """Keep individual observations dated, with explicit per-series fallback."""
     start = (TODAY - timedelta(days=500)).isoformat()
@@ -1504,6 +1548,7 @@ def main() -> None:
         data["macro_summary"] = macro_summary(data.get("macro") or [])
     except Exception as e:  # noqa: BLE001
         ERRORS.append(f"[macro_summary] {e}")
+    data["krLiquidity"] = korea_liquidity({} if prev.get("sample") else prev.get("krLiquidity", {}))
     data["conditions"] = build_conditions(prev.get("conditions") or {})
     if prev.get("sample"): prev = {}
     add_research(data, prev)
