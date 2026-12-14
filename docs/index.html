@@ -418,6 +418,19 @@ main section:not(#home) h2{font-size:25px;letter-spacing:-.8px}
 @media(max-width:850px){#flowMetrics,#flowPlots{grid-template-columns:minmax(0,1fr)}.visualPlot{height:160px}.balanceRow{font-size:12px;gap:5px}.vPeriods button{min-height:34px}}
 
 @media(min-width:851px){#flowReserve .visualPlot{height:192px}}
+.vStats{margin-top:12px;font-variant-numeric:tabular-nums;color:var(--ink2);font-size:13px}
+.vCompare,.vLegend{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
+.vCompare{justify-content:space-between}.vCompare b,.vCompare strong{color:var(--ink)}
+.vCompare strong{padding:4px 7px;background:var(--panel2);border-radius:4px}
+.vCompare i,.vLegend i{display:inline-block;width:17px;margin-right:6px;vertical-align:middle}
+.vMean{border-top:2px solid var(--ink)}
+.vLegend{margin:8px 0 10px;font-size:12px}
+.vLegend i{height:10px;background:var(--ink2);opacity:.12}
+.vLegend span+span i{opacity:.3}
+#flows .vStats details{padding:7px 0 0;font-size:12px;line-height:1.65}
+.vStats details div{margin-top:8px}.vStats details p{font-size:12px}
+.histWait{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+@media(min-width:851px){#flowReserve .visualPlot{height:135px}}
 </style>
 </head>
 <body>
@@ -628,6 +641,12 @@ function rebase(arr){ const a=(arr||[]).filter(p=>p[1]!=null); if(!a.length) ret
 function hexA(c,a){ c=c.trim(); if(c.startsWith("#")){ let h=c.slice(1); if(h.length===3) h=h.split("").map(x=>x+x).join(""); const n=parseInt(h,16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; } return c; }
 const bandPlugin={id:"bands",beforeDatasetsDraw(ch,_,o){ const y=ch.scales.y,a=ch.chartArea,cx=ch.ctx; (o.bands||[]).forEach(([lo,hi,col,al])=>{ const t=y.getPixelForValue(Math.min(hi,y.max)),b=y.getPixelForValue(Math.max(lo,y.min)); if(b<=a.top||t>=a.bottom) return;
   cx.save(); cx.fillStyle=hexA(col,al); cx.fillRect(a.left,Math.max(t,a.top),a.right-a.left,Math.min(b,a.bottom)-Math.max(t,a.top)); cx.restore(); });
+  if(Number.isFinite(o.average)){
+   const py=y.getPixelForValue(o.average);
+   if(py>=a.top&&py<=a.bottom){
+    cx.save();cx.strokeStyle=css("--ink");cx.lineWidth=1.5;cx.beginPath();cx.moveTo(a.left,py);cx.lineTo(a.right,py);cx.stroke();cx.restore();
+   }
+  }
   (o.refs||[]).forEach(v=>{ if(v<y.min||v>y.max) return; const py=y.getPixelForValue(v); cx.save(); cx.strokeStyle=css("--ink3"); cx.setLineDash([4,4]); cx.lineWidth=1; cx.beginPath(); cx.moveTo(a.left,py); cx.lineTo(a.right,py); cx.stroke(); cx.restore(); }); }};
 const endPlugin={id:"endlab",afterDatasetsDraw(ch,_,o){ if(!o.on) return; const cx=ch.ctx; ch.data.datasets.forEach((ds,i)=>{ const m=ch.getDatasetMeta(i); if(m.hidden||!m.data.length) return; const p=m.data[m.data.length-1]; const v=ds.data[ds.data.length-1].y;
   const t=o.fmt?o.fmt(v):fmtVal(v); cx.save(); cx.font="700 11px Pretendard,sans-serif"; const w=cx.measureText(t).width+10; const x=Math.min(p.x+6,ch.width-w-2),y=p.y;
@@ -642,7 +661,7 @@ function tsChart(canvas,series,opt={}){
   charts[id]=new Chart(canvas,{type:opt.bar?"bar":"line",data:{datasets:ds},plugins:[bandPlugin,endPlugin],
     options:{responsive:true,maintainAspectRatio:false,animation:false,parsing:false,normalized:true,interaction:{mode:"nearest",axis:"x",intersect:false},
       layout:{padding:{right:opt.endLabel===false?4:44}},
-      plugins:{legend:{display:series.length>1,labels:{color:css("--ink2"),boxWidth:12,boxHeight:2,font:{size:11}}},bands:{bands:opt.bands,refs:opt.refs},endlab:{on:opt.endLabel!==false,fmt:opt.fmt},
+      plugins:{legend:{display:series.length>1,labels:{color:css("--ink2"),boxWidth:12,boxHeight:2,font:{size:11}}},bands:{bands:opt.bands,refs:opt.refs,average:opt.average},endlab:{on:opt.endLabel!==false,fmt:opt.fmt},
         tooltip:{callbacks:{title:it=>new Date(it[0].parsed.x).toISOString().slice(0,10),label:c=>`${c.dataset.label||""} ${opt.fmt?opt.fmt(c.parsed.y):fmtVal(c.parsed.y)}${opt.unit||""}`}}},
       scales:{x:{type:"linear",offset:!!opt.bar,ticks:{color:css("--ink3"),maxTicksLimit:5,maxRotation:0,callback:v=>{const d=new Date(v);return span>800?d.getUTCFullYear():span>120?`${String(d.getUTCFullYear()).slice(2)}.${String(d.getUTCMonth()+1).padStart(2,"0")}`:`${d.getUTCMonth()+1}.${d.getUTCDate()}`;}},grid:{display:false},border:{color:css("--line2")}},
         y:{position:"right",min:opt.min,max:opt.max,ticks:{color:css("--ink3"),maxTicksLimit:6},grid:{color:css("--line")},border:{display:false},beginAtZero:!!opt.bar}}}});
@@ -1120,13 +1139,40 @@ function balanceBars(rows,unit){
  const max=Math.max(...sorted.map(x=>Math.abs(x[1])))||1;
  return sorted.map(([n,v])=>'<div class="balanceRow"><span>'+esc(n)+'</span><div><i class="'+cls(v)+'" style="width:'+Math.abs(v)/max*50+'%;'+(v<0?'right':'left')+':50%"></i></div><b>'+amount(v,1,2,true,unit)+'</b></div>').join("");
 }
+// One comparison window per series. Display zoom never changes the reference sample.
+function visualHistory(data,filings=false){
+ const [date,now]=data.at(-1),start=Date.parse(date)-365*MS;
+ const sample=data.slice(0,-1).filter(([d])=>d<date&&(filings||Date.parse(d)>=start)).slice(filings?-12:0);
+ const n=sample.length, minimum=filings?10:20;
+ const base={n,minimum,ready:n>=minimum,from:sample[0]?.[0],to:sample.at(-1)?.[0]};
+ if(!base.ready)return base;
+ const a=sample.map(p=>p[1]).sort((a,b)=>a-b);
+ function quantile(p){
+ const i=(n-1)*p,j=Math.floor(i);
+ return a[j]+(a[Math.ceil(i)]-a[j])*(i-j);
+ }
+ const rank=100*a.reduce((total,x)=>total+(x<now?1:x===now ? 0.5 : 0),0)/n;
+ return {...base,mean:a.reduce((s,x)=>s+x,0)/n,rank,lo:quantile(.1),q1:quantile(.25),q3:quantile(.75),hi:quantile(.9)};
+}
+function visualLegend(h,unit,dp,filings){
+ const basis=filings?"직전 최대 12회 공시":"직전 365일";
+ if(!h.ready)return '<p class="vNote histWait">'+basis+' 중 과거 '+h.n+'회 · '+h.minimum+'회부터 평균과 백분위 표시</p>';
+ const fmt=v=>amount(v,1,dp);
+ const level=h.rank>=90?"매우 높음":h.rank>=75?"높음":h.rank<=10?"매우 낮음":h.rank<=25?"낮음":"중간";
+ return '<div class="vStats"><div class="vCompare"><span><i class="vMean"></i>평균 <b>'+fmt(h.mean)+'</b></span><strong>현재 '+h.rank.toFixed(1)+'백분위 · '+level+'</strong></div>'+
+ '<div class="vLegend"><span><i></i>10~90백분위</span><span><i></i>25~75백분위</span></div>'+
+ '<details><summary>'+basis+' · '+h.n+'회 비교 기준</summary><div>'+esc(h.from)+' ~ '+esc(h.to)+' · '+esc(unit)+'<br>가운데 80%　'+fmt(h.lo)+' ~ '+fmt(h.hi)+'<br>가운데 50%　'+fmt(h.q1)+' ~ '+fmt(h.q3)+'</div>'+
+ '<p>최신값을 제외한 관측값의 산술평균과 분포입니다. 백분위는 현재보다 작은 값의 비율에 같은 값의 비율 절반을 더합니다. 10·25·75·90백분위를 경계로 수준을 나눕니다. 높고 낮음은 수치의 위치만 나타냅니다.</p></details></div>';
+}
+
 function drawVisual(root,id,series,unit,opts={}){
- const valid=series.map(x=>({...x,points:(x.points||[]).filter(p=>p&&flowNum(p[1])&&flowNum(Date.parse(p[0])))})).filter(x=>x.points.length);
+ const valid=series.map(x=>({...x,points:(x.points||[]).filter(p=>p&&flowNum(p[1])&&flowNum(Date.parse(p[0]))).sort((a,b)=>Date.parse(a[0])-Date.parse(b[0]))})).filter(x=>x.points.length);
  if(!valid.length)return;
  const state=visualState[id]??={idx:0,days:opts.days||183};
  const box=document.createElement("div");box.className="visual"+(opts.embed?"":" card");root.appendChild(box);
  function refresh(){
  const item=valid[state.idx]||valid[0],data=item.points;
+ const h=visualHistory(data,opts.filings);
  const long=Date.parse(data.at(-1)[0])-Date.parse(data[0][0])>100*MS;
  const points=long?cutDays(data,state.days):data;
  const [date,last]=points.at(-1),delta=last-points[0][1],dp=opts.dp??2;
@@ -1137,11 +1183,17 @@ function drawVisual(root,id,series,unit,opts={}){
  '<div class="visualPlot"><canvas id="'+id+'" role="img" aria-label="'+esc(item.name+' 추이 · '+unit)+'"></canvas></div><div class="vNote">'+esc(points[0][0])+' – '+esc(date)+' · '+points.length+'회'+(opts.note?' · '+esc(opts.note):'')+'</div>';
  box.querySelector("select")?.addEventListener("change",e=>{state.idx=Number(e.target.value);refresh()});
  box.querySelectorAll("button").forEach(b=>b.onclick=()=>{state.days=+b.dataset.days;refresh()});
+ box.insertAdjacentHTML("beforeend",visualLegend(h,unit,dp,opts.filings));
  const plot=box.querySelector(".visualPlot");
  if(points.length<2||typeof Chart==="undefined"){plot.textContent=points.length<2?"추이를 보려면 관측값이 2개 이상 필요합니다.":"차트를 불러오지 못했습니다.";plot.style.height="auto";return}
  const color=css(opts.bar?"--up":opts.color||"--chart");
- tsChart(box.querySelector("canvas"),[{label:item.name,points,color,w:2}],{bar:opts.bar,refs:opts.refs||[],endLabel:false,unit:" "+unit,fmt:v=>v.toLocaleString("ko-KR",{maximumFractionDigits:dp})});
+ tsChart(box.querySelector("canvas"),[{label:item.name,points,color,w:2}],{bar:opts.bar,refs:opts.refs||[],average:h.mean,bands:h.ready?[[h.lo,h.hi,css("--ink2"),.12],[h.q1,h.q3,css("--ink2"),.2]]:[],endLabel:false,unit:" "+unit,fmt:v=>v.toLocaleString("ko-KR",{maximumFractionDigits:dp})});
  const ch=charts[id],ds=ch.data.datasets[0];
+ if(h.ready){
+ const y=ch.options.scales.y;
+ y.suggestedMin=Math.min(h.lo,h.mean,...(opts.refs||[]).filter(v=>v!==0));
+ y.suggestedMax=Math.max(h.hi,h.mean,...(opts.refs||[]).filter(v=>v!==0));
+ }
  ch.options.scales.x.min=Date.parse(points[0][0]);ch.options.scales.x.max=Date.parse(date);
  const x=ch.options.scales.x;
  const tickCount=Math.min(points.length,plot.clientWidth<420?4:6);
@@ -1151,7 +1203,7 @@ function drawVisual(root,id,series,unit,opts={}){
  if(!opts.bar){
  ds.pointRadius=points.length<=30?2.5:ctx=>ctx.dataIndex===points.length-1?3:0;
  ds.pointBackgroundColor=color;ds.pointBorderColor=color;ds.pointHoverRadius=4;
- ds.fill=points.length>5?"start":false;ds.backgroundColor=hexA(color,.085);
+ ds.fill=!h.ready&&points.length>5?"start":false;ds.backgroundColor=hexA(color,.085);
  }else ds.barThickness=Math.min(32,Math.max(3,Math.floor(plot.clientWidth*.45/points.length)));
  ch.update("none");
  }
@@ -1189,7 +1241,7 @@ function visualPanels(f,key){
  for(const [i,list] of [rows.slice(0,4),rows.slice(4)].entries())add(i,list.map(x=>series(x.name,x)),"계약",{label:"선물 계약 선택 "+(i+1),dp:0,refs:[0],days:365,note:"레버리지 펀드 순매수 잔고"});
  }else if(key==="bdc"){
  const rows=f.credit?.bdc?.rows||[];
- add(1,rows.map(x=>series(x.ticker+" 주당 NAV",x)),"달러",{label:"BDC 선택",days:99999,note:"SEC 공시 · 주당 순자산"});
+ add(1,rows.map(x=>series(x.ticker+" 주당 NAV",x)),"달러",{label:"BDC 선택",filings:true,days:99999,note:"SEC 공시 · 주당 순자산"});
  bars("주당 NAV 전분기 대비",rows.filter(x=>flowNum(x.qoq)).map(x=>[x.ticker,x.qoq*100]),"%","회사별 최신 공시 기준 · 결산일은 아래에서 확인");
  }else if(key==="etf"){
  const rows=(f.etf?.buckets||[]).filter(x=>x.ok);
