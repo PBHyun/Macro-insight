@@ -433,7 +433,7 @@ main section:not(#home) h2{font-size:25px;letter-spacing:-.8px}
 @media(min-width:851px){#flowReserve .visualPlot{height:135px}}
 .krDash{grid-column:1/-1;min-width:0}#krTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
 #krTiles button{min-width:0;font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-top:2px solid var(--ink2);text-align:left;padding:15px;cursor:pointer;border-radius:5px;font-variant-numeric:tabular-nums}
-#krTiles button:is([aria-pressed=true],:hover){border-color:var(--accent);background:var(--panel2)}#krTiles b,#krTiles strong,#krTiles small{display:block}#krTiles strong{font-size:23px;margin:8px 0}#krTiles small{font-size:12px;color:var(--ink2);margin-top:5px}#krTiles svg{display:block;width:100%;height:34px;color:var(--chart);margin-bottom:9px}
+#krTiles button:is([aria-expanded=true],:hover){border-color:var(--accent);background:var(--panel2)}#krTiles b,#krTiles strong,#krTiles small{display:block}#krTiles strong{font-size:23px;margin:8px 0}#krTiles small{font-size:12px;color:var(--ink2);margin-top:5px}#krTiles svg{display:block;width:100%;height:34px;color:var(--chart);margin-bottom:9px}
 #krFocus{scroll-margin-top:128px}#krFocus .card{min-width:0}#krFocus a{color:var(--accent)}
 #flowMetrics[hidden],#flowPlots[hidden],#flowPanel[hidden]{display:none}
 @media(max-width:800px){#krTiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#krTiles button{padding:10px;font-size:14px}#krTiles strong{font-size:20px}#krTiles small{font-size:11px}#krFocus{grid-template-columns:minmax(0,1fr);scroll-margin-top:10px}}
@@ -448,6 +448,27 @@ main section:not(#home) h2{font-size:25px;letter-spacing:-.8px}
 .krReading .matches small{font-size:12px;color:var(--accent);font-weight:600;margin-left:10px}
 .krReading p{margin:3px 0 0}.krReading>p{margin-top:12px;color:var(--ink2)}.krReading>p b{margin-right:5px;color:var(--ink)}
 @media(max-width:720px){.krReading{padding:13px}.krReading>div{grid-template-columns:1fr;gap:7px}#krTiles .krBrief{font-size:12px}.krReading h3{font-size:15px}}
+html:has(#krDialog[open]){overflow:hidden;scrollbar-gutter:stable}
+#krDialog{width:min(1080px,94vw);max-width:none;max-height:92vh;max-height:92dvh;margin:auto;padding:0;border:1px solid var(--line2);border-radius:12px;background:var(--bg);color:var(--ink);box-shadow:0 24px 80px #0005;overflow:hidden}
+#krDialog[open]{display:flex;flex-direction:column}
+#krDialog::backdrop{background:rgba(3,10,23,.7);backdrop-filter:blur(3px)}
+.krBar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);padding:12px 18px;border-bottom:1px solid var(--line)}
+.krBar small{display:block;color:var(--ink2);font-size:12px;margin-bottom:3px}
+#krTitle{font-size:19px;font-weight:700;line-height:1.3}
+.krBar .krActions{display:flex;gap:6px}
+.krBar button{font:inherit;font-size:14px;white-space:nowrap;padding:0 12px;height:42px;min-width:42px;border:1px solid var(--line2);border-radius:6px;color:var(--ink);background:var(--panel2);cursor:pointer}
+.krBar button:hover{border-color:var(--accent)}
+.krBar #krClose{background:var(--ink);color:var(--bg);margin-left:6px}
+#krFocus{overflow:auto;overscroll-behavior:contain;padding:16px;grid-template-columns:repeat(2,minmax(0,1fr));min-height:0;grid-auto-rows:max-content}
+#krFocus .krReading h3{margin-top:0}
+@media(max-width:920px){#krFocus{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){
+ #krDialog{width:100%;height:100vh;height:100dvh;max-height:100dvh;border:none;border-radius:0}
+ .krBar{padding:calc(9px + env(safe-area-inset-top)) 10px 9px;gap:4px}
+ .krBar .krActions{gap:4px}.krBar button{padding:0 8px;font-size:13px}
+ .krBar #krClose{margin-left:1px}#krTitle{font-size:16px}
+ #krFocus{padding:10px 10px calc(16px + env(safe-area-inset-bottom));gap:10px}
+}
 </style>
 </head>
 <body>
@@ -471,7 +492,12 @@ main section:not(#home) h2{font-size:25px;letter-spacing:-.8px}
 <div class="creditlinks"><a href="https://fred.stlouisfed.org/series/BAMLH0A0HYM2" target="_blank" rel="noopener">하이일드 OAS ↗</a><a href="https://fred.stlouisfed.org/series/BAMLC0A0CM" target="_blank" rel="noopener">투자등급 OAS ↗</a></div></section>
   <section id="fx"><h2>환율</h2><div class="sub">원/헤알 = 원/달러 ÷ 달러/헤알 교차환율. 행을 누르면 1년 차트가 열립니다.</div><div class="card"><div class="tw" id="fx-body"></div></div></section>
   <section id="assets"><h2>주식 · 원자재 · 코인</h2><div class="sub">금·원유 등 원자재는 근월물 선물 기준. 행을 누르면 1년 차트가 열립니다.</div><div class="grid" id="assets-body"></div></section>
-  <section id="flows"><div class="eyebrow">CAPITAL FLOWS</div><h2>자금동향</h2><p id="flowStatus" class="sub" role="status"></p><div id="flowContent" hidden><div id="flowMenu"></div><div class="grid g2" id="flowMetrics"></div><div id="flowPlots" class="grid g2"></div><div id="flowPanel" class="card"></div></div></section>
+  <section id="flows"><div class="eyebrow">CAPITAL FLOWS</div><h2>자금동향</h2><p id="flowStatus" class="sub" role="status"></p><div id="flowContent" hidden><div id="flowMenu"></div><div class="grid g2" id="flowMetrics"></div><div id="flowPlots" class="grid g2"></div><div id="flowPanel" class="card"></div></div>
+<dialog id="krDialog" aria-labelledby="krTitle">
+ <div class="krBar"><div aria-live="polite"><small id="krIndex"></small><div id="krTitle"></div></div>
+ <div class="krActions"><button type="button" id="krPrev" aria-label="이전 지표">‹ 이전</button><button type="button" id="krNext" aria-label="다음 지표">다음 ›</button><button type="button" id="krClose" autofocus>닫기</button></div></div>
+ <div id="krFocus" class="grid g2"></div>
+</dialog></section>
   <section id="sentiment"><div class="hd"><div><div class="eyebrow">Sentiment</div><h2>시장 심리</h2><div class="sub" style="margin:0">VIX · 공포탐욕 지수(0 극단적 공포 ~ 100 극단적 탐욕)</div></div>
     <div class="seg" id="sent-y"><button data-v="1">1년</button><button data-v="3" class="on">3년</button><button data-v="5">5년</button><button data-v="10">10년</button></div></div>
     <div class="sg4" id="sentiment-body"></div></section>
@@ -530,6 +556,7 @@ function fmtChg(v,mode){ if(v==null) return '<span class="muted">–</span>';
 /* ── nav ── */
 $("#nav").innerHTML=TABS.map(([id,n])=>`<a href="#${id}" data-id="${id}">${n}</a>`).join("");
 function route(){
+ if($("#krDialog").open)$("#krDialog").close();
  const [id,key]=(location.hash||"#home").slice(1).split("/");
  const ok=id==="sectors"?"styles":id==="history"||TABS.some(t=>t[0]===id)?id:"home";
  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===ok));
@@ -824,7 +851,7 @@ function calDetail(e){ const C=D.calendar||{}; const m=e.mkey&&(D.macro||[]).fin
 }
 
 segBind("#macro-f",v=>{macroF=v;renderMacro()}); segBind("#macro-y",v=>{macroY=+v;renderMacro()}); segBind("#sent-y",v=>{sentY=+v;renderSentiment()});
-$("#modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); }); document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeModal(); });
+$("#modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); }); document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("#krDialog").open) closeModal(); });
 
 function restoreMissingExports(){
  if(D.stale?.includes("exports"))for(const x of D.exports?.items||[])x.cached=true;
@@ -1269,7 +1296,22 @@ function visualPanels(f,key){
 
 let flowSource=null,flowState="loading";
 // Reviewed publication data are kept separate from the generated market snapshot.
-let krReleases={},krReleaseState="loading",krPick="mmf";
+let krReleases={},krReleaseState="loading",krPick=null;
+const krDialog=$("#krDialog");
+$("#krClose").onclick=()=>krDialog.close();
+krDialog.addEventListener("click",e=>{
+ if(e.target!==krDialog)return;
+ const r=krDialog.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)krDialog.close();
+});
+krDialog.addEventListener("close",()=>{
+ if(krDialog.open)return;
+ charts.vPanelDomestic?.destroy();delete charts.vPanelDomestic;
+ $("#krFocus").replaceChildren();
+ document.querySelectorAll("#krTiles button").forEach(b=>b.setAttribute("aria-expanded","false"));
+ if(krDialog.trigger?.isConnected)krDialog.trigger.focus({preventScroll:true});
+ krDialog.trigger=null;krPick=null;
+});
 async function readReleases(){
  try{
  const response=await fetch("data/kr_releases.json",{cache:"no-cache",signal:AbortSignal.timeout(15000)});
@@ -1324,21 +1366,24 @@ function explainKr(x){
  const change=flowNum(x.change)?Number(x.change.toFixed(x.dp)):null;
  const period=x.freq==="D"?"20거래일 전":x.comp;
  const item=(name,copy,active)=>'<div'+(active?' class="matches"':'')+'><b>'+name+'</b>'+(active?'<small>'+period+' 대비 '+(change>0?'증가':'감소')+'</small>':'')+'<p>'+copy+'</p></div>';
- return '<div class="krReading" aria-live="polite"><h3>'+x.name+' · '+krGuide[x.key][0]+'</h3><div>'+item("늘면",up,change>0)+item("줄면",down,change<0)+'</div><p><b>함께 볼 점</b> '+check+'</p></div>';
+ return '<div class="krReading" aria-live="polite"><h3>'+krGuide[x.key][0]+'</h3><div>'+item("늘면",up,change>0)+item("줄면",down,change<0)+'</div><p><b>함께 볼 점</b> '+check+'</p></div>';
 }
 
 function krTile(x){
  const pts=x.points.slice(-44),values=pts.map(p=>p[1]),lo=Math.min(...values),span=Math.max(...values)-lo;
  const bars=values.map((v,i)=>'<rect x="'+((i+.15)*150/values.length)+'" y="'+(32-30*v/(Math.max(...values)||1))+'" width="'+(105/values.length)+'" height="'+(30*v/(Math.max(...values)||1))+'" fill="currentColor"></rect>').join("");
  const line=!x.url&&x.freq==="M"&&values.length?'<svg viewBox="0 0 150 34" preserveAspectRatio="none" aria-hidden="true">'+bars+'</svg>':pts.length>1?'<svg viewBox="0 0 150 34" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.8" vector-effect="non-scaling-stroke" points="'+values.map((v,i)=>[i*148/(pts.length-1)+1,span?31-(v-lo)*28/span:17].join(",")).join(" ")+'"/></svg>':"";
- return '<button data-kr="'+x.key+'" aria-pressed="'+(krPick===x.key)+'"><b>'+x.name+'</b><span class="krBrief">'+krGuide[x.key][0]+'</span><small>'+x.measure+' · '+x.label(x.date)+'</small><strong>'+amount(x.last,1,x.dp)+'</strong>'+line+'<small>'+x.comp+' '+amount(x.change,1,x.dp,true)+'</small><small>'+(x.old?"이전 자료 · ":"")+(!x.date?(krReleaseState==="loading"&&!x.url?"조회 중":"자료 미수신"):x.url?"자동 수집":"발표자료 · 수동 갱신")+'</small></button>';
+ return '<button data-kr="'+x.key+'" aria-haspopup="dialog" aria-controls="krDialog" aria-expanded="'+(krPick===x.key)+'"><b>'+x.name+'</b><span class="krBrief">'+krGuide[x.key][0]+'</span><small>'+x.measure+' · '+x.label(x.date)+'</small><strong>'+amount(x.last,1,x.dp)+'</strong>'+line+'<small>'+x.comp+' '+amount(x.change,1,x.dp,true)+'</small><small>'+(x.old?"이전 자료 · ":"")+(!x.date?(krReleaseState==="loading"&&!x.url?"조회 중":"자료 미수신"):x.url?"자동 수집":"발표자료 · 수동 갱신")+'</small></button>';
 }
 function showDomestic(root,f){
  const rows=krIndicators(f);
- root.innerHTML='<div class="krDash"><h3>국내 유동성 <small>조 원</small></h3><p class="sub">카드를 누르면 늘고 줄 때의 의미를 볼 수 있습니다. 빨강은 증가, 파랑은 감소입니다. 작은 그래프는 지표마다 눈금이 다릅니다.</p><div id="krTiles">'+rows.map(krTile).join("")+'</div><div id="krFocus" class="grid g2"></div></div>';
+ root.innerHTML='<div class="krDash"><h3>국내 유동성 <small>조 원</small></h3><p class="sub">카드를 누르면 지표 해설과 그래프가 상세 창에 열립니다. 빨강은 증가, 파랑은 감소입니다. 작은 그래프는 지표마다 눈금이 다릅니다.</p><div id="krTiles">'+rows.map(krTile).join("")+'</div></div>';
  function choose(key){
  const x=rows.find(r=>r.key===key);krPick=x.key;
- root.querySelectorAll("[data-kr]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.kr===key)));
+ root.querySelectorAll("[data-kr]").forEach(b=>b.setAttribute("aria-expanded",String(b.dataset.kr===key)));
+ $("#krTitle").textContent=x.name;
+ $("#krIndex").textContent="국내 유동성 · "+(rows.indexOf(x)+1)+" / "+rows.length;
+ if(!krDialog.open)krDialog.showModal();
  const area=$("#krFocus");area.replaceChildren();
  charts.vPanelDomestic?.destroy();delete charts.vPanelDomestic;
  delete visualState.vPanelDomestic;
@@ -1352,11 +1397,15 @@ function showDomestic(root,f){
  const links=(x.url?'<a href="'+x.url+'" target="_blank" rel="noopener">통계 출처 ↗</a>':"");
  const table=flowTable(["기준","조 원","출처"],x.points.slice(-6).reverse().map(([d,v,url,note])=>[x.label(d)+(note?" 추정":""),amount(v,1,x.dp),url?'<a href="'+esc(url)+'" target="_blank" rel="noopener">자료 ↗</a>':"자동"]));
  area.insertAdjacentHTML("beforeend",'<div class="card"><h3>'+x.name+' · 최근 관측값</h3><p class="sub">'+x.source+' '+links+'</p>'+table+extra+x.points.filter(r=>r[3]).map(r=>'<p class="sub">'+x.label(r[0])+' · '+esc(r[3])+'</p>').join("")+'</div>');
+ area.scrollTop=0;
  }
- choose(krPick);
+ const move=step=>choose(rows[(rows.findIndex(x=>x.key===krPick)+step+rows.length)%rows.length].key);
+ $("#krPrev").onclick=()=>move(-1);
+ $("#krNext").onclick=()=>move(1);
+ if(krDialog.open&&krPick)choose(krPick);
  if(krReleaseState==="error")root.querySelector(".krDash .sub").insertAdjacentHTML("afterend",'<div class="banner">발표자료를 불러오지 못했습니다. <button class="btn" id="krRetry">다시 시도</button></div>');
  if($("#krRetry"))$("#krRetry").onclick=readReleases;
- $("#krTiles").onclick=e=>{const b=e.target.closest("button");if(b){choose(b.dataset.kr);$("#krFocus").scrollIntoView({block:"start"})}};
+ $("#krTiles").onclick=e=>{const b=e.target.closest("button");if(b){krDialog.trigger=b;choose(b.dataset.kr)}};
 }
 
 const flowKeys={kr:"국내 유동성",market:"증시 주변자금",liq:"미국 유동성",us:"미국 펀드·MMF",etf:"미국 ETF",cftc:"선물 포지션",bdc:"BDC 업종"};
