@@ -469,6 +469,33 @@ html:has(#krDialog[open]){overflow:hidden;scrollbar-gutter:stable}
  .krBar #krClose{margin-left:1px}#krTitle{font-size:16px}
  #krFocus{padding:10px 10px calc(16px + env(safe-area-inset-bottom));gap:10px}
 }
+#krTiles{display:block}
+.groupTiles,.kGroups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.krBlock{margin-top:24px}
+.krBlock h3{margin-bottom:4px}
+.kHeadline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:34px}
+.kHeadline strong{font-size:36px;line-height:1.2}.kHeadline strong small{font-size:17px}
+.kScore small,.creditBox small,.kGroups span{font-size:12px;color:var(--ink2)}
+.kScore p,.krImpact p,.creditBox p{font-size:14px;line-height:1.6;color:var(--ink2);margin:7px 0}
+.kGroups{margin:17px 0}
+.kGroups>div,.krImpact{padding:14px;background:var(--panel2);border-radius:6px}
+.kGroups b{font-size:14px;margin-right:10px}
+.kGroups strong{display:block;margin-top:8px;font-size:22px}
+.kGroups progress{display:block;accent-color:var(--accent);height:10px;width:100%;margin:5px 0}
+.kScore a,.krImpact b{color:var(--accent)}
+.creditBox{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--ink2);border-radius:5px;padding:15px;display:flex;flex-direction:column}
+.kPoints{border-top:1px solid var(--line);padding-top:9px;margin-top:10px;color:var(--ink);font-size:13px;font-weight:600}
+.creditBox .kPoints{margin-top:auto}
+.krImpact{margin-top:12px}.krImpact small{display:block;color:var(--ink2);font-size:12px}
+#krFocus .krCase{grid-column:1/-1;font-size:13px;color:var(--ink2);line-height:1.7}
+@media(max-width:800px){.kHeadline,.groupTiles,.kGroups{grid-template-columns:1fr;gap:8px}
+.kGroups>div{display:grid;grid-template-columns:1fr auto;gap:4px;align-items:center;padding:10px}
+.kGroups strong{grid-column:2;grid-row:1;font-size:17px;margin:0}.kGroups small{display:none}.kGroups progress{grid-row:2}.kGroups span{text-align:right}
+#krTiles button{position:relative;display:grid;grid-template-columns:1fr 105px;column-gap:8px;align-items:center}
+#krTiles button>*{grid-column:1}#krTiles button svg{grid-column:2;grid-row:1/4;margin:0}#krTiles button strong{margin:3px 0}
+#krTiles button .krBrief{margin:3px 0}#krTiles button .kPoints{grid-column:2;grid-row:4/7;text-align:right;border:0;margin:0;padding:0;font-size:12px}
+#krTiles button .kPoints span{display:block;font-size:15px}.creditBox{padding:10px}
+.kHeadline strong{font-size:29px}.kGroups b{font-size:13px}}
 </style>
 </head>
 <body>
@@ -1347,10 +1374,141 @@ function krIndicators(f){
  const valid=freq==="D"?gap<=45:freq==="M"?gap<=32:gap<=93;
  const change=valid?last-prior[1]:null;
  const label=d=>!d?"—":freq==="Q"?d.slice(0,4)+"년 "+Math.ceil(+d.slice(5,7)/3)+"분기":freq==="M"?d.slice(0,7):d;
- const old=a[key]?.fallback||(Date.now()-Date.parse(date))/MS>({D:10,M:75,Q:140})[freq];
+ const old=a[key]?.fallback||(Date.now()-Date.parse(date))/MS>(key==="bank"?105:({D:10,M:75,Q:140})[freq]);
  return {key,name,measure,freq,points,source,url,date,last,change,label,old,comp:freq==="D"?"20거래일":freq==="M"?"전월":"전분기",dp:["cp","bond"].includes(key)?4:key==="cd"?1:2};
  });
 }
+// Customer-facing conditions indicator. All scores are calculated from observations available now.
+const KR_GROUPS=[
+ ["대기성 자금","단기로 운용하거나 은행에 맡긴 돈의 규모와 변화",["mmf","retail","bank"]],
+ ["금융기관 자금 사정","금융기관이 자금을 구할 때 부담하는 상대적인 비용",["repo","cd","bond"]],
+ ["기업 자금조달·채권 수요","기업의 자금 조달 여건과 채권을 사려는 수요",["cp","fund","credit"]]
+];
+const KR_WEIGHT={mmf:10,retail:10,bank:10,repo:12,cd:11,bond:12,cp:10,fund:10,credit:15};
+const KR_PRICE={
+ repo:["KRKOFR","KRBASE","KOFR − 기준금리","담보를 맡기고 하루 빌리는 비용"],
+ cd:["KRCD91","KRMSB91","CD − 통안증권 91일","은행의 단기 조달 비용"],
+ bond:["KRKORIBOR12","KRMSB1Y","KORIBOR − 통안증권 1년","은행 간 금리로 본 대체 지표 · 은행채 자체 금리는 아님"],
+ cp:["KRCP91","KRCD91","CP − CD 91일","기업과 은행의 단기 조달 금리 차이"],
+ credit:["KRCREDIT",null,"회사채 AA− − 국고채 3년","신용스프레드"]
+};
+const KR_EFFECT={
+ mmf:"잔액이 늘면 단기 대기자금이 두터워져 가점, 줄면 감점합니다. 주식 매수로 이어질지는 알 수 없습니다.",
+ retail:"잔액이 늘면 단기로 운용하는 돈이 많아져 가점, 줄면 감점합니다. 증권사가 금리를 높여 자금을 모은 경우도 있습니다.",
+ bank:"총수신이 늘면 은행의 자금 기반이 커져 가점, 줄면 감점합니다. 높은 예금금리로 유입된 자금은 조달 비용도 키울 수 있습니다.",
+ fund:"순자산이 늘면 채권을 살 수 있는 자금 기반이 커진 것으로 보고 가점, 줄면 감점합니다. 채권 가격 변동도 포함됩니다.",
+ repo:"거래 잔액이 늘면서 금리 차이가 줄면 자금 공급이 원활할 수 있고, 차이가 커지면 차입 부담이 커질 수 있습니다.",
+ cd:"발행이 늘어도 금리 차이가 줄면 비교적 낮은 비용에 돈을 모은 셈입니다. 차이가 커지면 조달 부담이 커질 수 있습니다.",
+ bond:"발행이 늘면서 은행 간 금리 차이가 커지면 자금 확보 부담을 의심할 수 있습니다. 차이가 줄면 원활한 조달에 가깝습니다.",
+ cp:"발행이 늘면서 CP와 CD의 금리 차이가 줄면 기업의 자금 조달에 유리합니다. 차이가 커지면 단기 자금 부담이 커질 수 있습니다."
+};
+function krRank(a,v){
+ return a.reduce((s,n)=>s+(n<v?1:n===v?0.5:0),0)/a.length;
+}
+function krStockSignal(x){
+ const monthly=x.key==="bank",n=monthly?1:20;
+ const a=monthly?x.points.slice(-36):cutDays(x.points,365);
+ const history=a.slice(0,-1).map(p=>p[1]);
+ if(x.old||!flowNum(Date.parse(x.date))||!flowNum(x.change)||history.length<(monthly?24:120)||!flowNum(x.last)||x.last<=0||Date.parse(x.date)>Date.now())return null;
+ const prev=a.at(-1-n)?.[1];
+ if(!(prev>0))return null;
+ const changes=history.slice(n).map((v,i)=>Math.abs(v/history[i]-1)).filter(flowNum);
+ const growth=x.last/prev-1;
+ return {signal:(2*krRank(history,x.last)-1+Math.sign(growth)*krRank(changes,Math.abs(growth)))/2,
+ level:100*krRank(history,x.last),growth:100*growth,date:x.date};
+}
+function krSpread(key,conditions){
+ const [a,b,label,note]=KR_PRICE[key],left=conditions[a],right=conditions[b];
+ const other=new Map(right?.series||[]);
+ const pts=(left?.series||[]).filter(([d,v])=>flowNum(v)&&Date.parse(d)<=Date.now()&&(!b||flowNum(other.get(d))))
+ .map(([d,v])=>[d,b?Math.round((v-other.get(d))*10000)/100:v]);
+ const [date,value]=pts.at(-1)||[],base={date,value,label,note,pts};
+ if(!date||left?.fallback||right?.fallback||Date.now()-Date.parse(date)>10*MS)return base;
+ const samples=cutDays(pts,365);
+ if(samples.length<125||Date.parse(date)-Date.parse(samples.at(-5)[0])>14*MS)return base;
+ const avg=arr=>arr.reduce((n,p)=>n+p[1],0)/arr.length;
+ const now=avg(samples.slice(-5)),ref=[];
+ for(let i=5;i<=samples.length-5;i++)ref.push(avg(samples.slice(i-5,i)));
+ return {...base,signal:1-2*krRank(ref,now),avg:now};
+}
+function krActivity(x,pts){
+ if(!x||x.old||!(x.change>0)||x.points.at(-2)?.[3]||x.points.at(-1)?.[3])return null;
+ const bucket=d=>d.slice(0,4)+"-"+Math.ceil(Number(d.slice(5,7))/(x.freq==="Q"?3:1));
+ const means=x.points.slice(-2).map(([d])=>{
+ const arr=pts.filter(p=>bucket(p[0])===bucket(d));
+ if(arr.length<(x.freq==="Q"?45:12)||Date.parse(d)-Date.parse(arr.at(-1)[0])>8*MS||Number(arr[0][0].slice(8))>10)return null;
+ return arr.reduce((s,p)=>s+p[1],0)/arr.length;
+ });
+ return means.length===2&&means.every(flowNum)?means[1]-means[0]:null;
+}
+function scoreKR(rows,conditions){
+ const map=Object.fromEntries(rows.map(x=>[x.key,x]));
+ const factors=Object.keys(KR_WEIGHT).map(key=>{
+ const x=map[key],rate=!!KR_PRICE[key],w=KR_WEIGHT[key];
+ const r=rate?krSpread(key,conditions):krStockSignal(x);
+ let signal=r?.signal,bonus=0,delta=null;
+ if(flowNum(signal)&&rate&&x){
+ delta=krActivity(x,r.pts);
+ if(flowNum(delta))bonus=-Math.max(-1,Math.min(1,delta/10))*.2;
+ signal=.8*signal+bonus;
+ }
+ const contribution=flowNum(signal)?signal*w/2:null;
+ const result={...r,key,w,name:x?.name||"회사채 신용스프레드",contribution,delta,bonus:bonus*w/2};
+ if(x)x.score=result;
+ return result;
+ });
+ const groups=KR_GROUPS.map(([name,desc,keys])=>{
+ const list=keys.map(key=>factors.find(f=>f.key===key));
+ const w=list.reduce((s,f)=>s+f.w,0),complete=list.every(f=>flowNum(f.contribution));
+ const effect=complete?list.reduce((s,f)=>s+f.contribution,0):null;
+ return {name,desc,keys,w,effect,score:complete?50+100*effect/w:null};
+ });
+ const missing=factors.filter(f=>!flowNum(f.contribution));
+ return {groups,factors,missing,total:missing.length?null:50+groups.reduce((s,g)=>s+g.effect,0)};
+}
+function krSigned(v){
+ return flowNum(v)?amount(Math.round(v*100)/100,1,2,true,"점"):"산출 보류";
+}
+function krImpact(x){
+ const f=x.score,rate=KR_PRICE[x.key];
+ const info=rate?f.label+" · "+(f.date?f.date+" 기준 "+amount(f.value,1,1,false,"bp"):"미수신")+" · "+f.note:
+ (flowNum(f.level)?"잔액 "+f.level.toFixed(0)+"백분위 · "+x.comp+" 변화율 "+amount(f.growth,1,2,true,"%"):"비교 가능한 잔액 이력이 필요합니다.");
+ return '<div class="krImpact"><b>종합지수 기여도　'+krSigned(f.contribution)+'</b><p>'+KR_EFFECT[x.key]+(rate?" 물량이 줄면 원인을 구별하기 어려워 금리 차이만 반영합니다.":" 변화 방향과 과거 잔액 수준에 따라 최종 기여도는 달라집니다.")+'</p><small>'+info+'</small>'+
+ (rate&&flowNum(f.contribution)?'<small>최근 5일 평균 '+amount(f.avg,1,1,false,"bp")+' · 금리 기여 '+krSigned(f.contribution-f.bonus)+' · 물량 보정 '+(flowNum(f.delta)?krSigned(f.bonus)+" (해당 기간 평균 금리 차이 변화 "+amount(f.delta,1,1,true,"bp")+")":"미적용")+'</small>':"")+'</div>';
+}
+function krSummary(model){
+ const {total,groups,factors,missing}=model;
+ const ready=flowNum(total)&&krReleaseState!=="loading",s=ready?+total.toFixed(1):null;
+ const label=!ready?"산출 보류":s>=60?"여유":s<40?"긴축적":"중립";
+ const top=sign=>factors.filter(f=>sign*f.contribution>0).sort((a,b)=>sign*(b.contribution-a.contribution))[0];
+ const why=f=>f?f.name+" "+krSigned(f.contribution):"해당 없음";
+ const dated=factors.filter(f=>KR_PRICE[f.key]&&f.date).map(f=>f.date).sort();
+ const marks=groups.map(g=>'<div><b>'+g.name+'</b><small>비중 '+g.w+'%</small><strong>'+(g.score==null?"—":g.score.toFixed(1))+'</strong><progress value="'+(g.score??0)+'" max="100"></progress><span>기여 '+krSigned(g.effect)+'</span></div>').join("");
+ const pricing=factors.filter(f=>KR_PRICE[f.key]);
+ return '<div class="card kScore"><div class="kHeadline"><div><h3>국내 유동성 종합지수 <small>자체 모형 · 시범</small></h3>'+
+ (ready?'<strong>'+s.toFixed(1)+'<small> / 100　'+label+'</small></strong><div class="flowGauge"><i style="left:'+s+'%"></i></div><div class="gScale"><span>0</span><span>40</span><span>60</span><span>100</span></div>':'<strong>산출 보류</strong>')+
+ '</div><div><b>자금의 여유와 조달 여건</b><p>'+(ready?'주요 가점　'+why(top(1))+'<br>주요 감점　'+why(top(-1)):(missing.length?'자료 확인 중 · '+missing.map(f=>f.name).join(", "):'발표자료 확인 중'))+'</p><small>금리 관측일 '+esc(dated[0]||"—")+(dated[0]!==dated.at(-1)?" ~ "+esc(dated.at(-1)):"")+' · 잔액과 발행액은 카드별 기준일 적용</small>'+(krReleaseState==="error"?'<p>발표자료 미수신 · 물량 보정 제외</p>':'')+'</div></div>'+
+ '<div class="kGroups">'+marks+'</div><details><summary>점수 계산과 금리 차이 확인</summary><p>50점에서 출발해 각 항목의 기여도를 더합니다. 40점 미만은 긴축적, 60점 이상은 여유로 구분합니다. 자금 사정을 비교하기 위한 자체 기준이며 실제 통화량이나 투자 수익률을 뜻하지 않습니다.</p>'+
+ '<p>잔액은 과거 수준과 증감률을 절반씩 반영합니다. 수준은 백분위를 −1~1로 바꾸고, 증감률은 변화 폭의 백분위에 증감 방향을 붙입니다. 일별 자료는 1년 안의 20거래일 변화, 은행수신은 최대 36개월의 전월 변화를 씁니다.</p>'+
+ '<p>금리 차이가 작을수록 조달 여건이 좋다고 봅니다. 최근 5개 관측일 평균을 직전 1년의 5일 평균들과 비교해 낮을수록 가점합니다. 기관간 Repo·CP·CD·은행채는 이 신호를 80% 반영합니다. 각 금리 차이의 과거 백분위가 0이면 +1, 50이면 0, 100이면 −1입니다. 잔액 또는 발행이 늘면 해당 분기나 월의 평균 금리 차이가 전기보다 좁아질 때 가점, 벌어질 때 감점합니다. 10bp 변화에서 나머지 20% 한도에 도달합니다. 감소·누락·추정·시차 초과 시 이 보정은 0입니다. 회사채는 금리 차이만 반영합니다.</p>'+
+ '<p>항목별 최대 기여도는 비중의 절반입니다. 영역 점수는 해당 항목의 가중평균을 0~100으로 환산한 값입니다. 일별 금리·잔액은 10일, 은행수신은 105일을 넘기면 산출을 보류합니다. 월간 발행은 75일, 분기 Repo는 140일을 넘기면 물량 보정에서 제외합니다. 핵심 금리나 잔액이 누락되면 종합점수는 보류합니다. 표의 1bp는 0.01%p입니다. 수치와 가중치는 예측력을 검증하기 전의 기준입니다.</p>'+
+ flowTable(["조달 지표","금리 차이","관측일","최근 bp","5일 평균 bp"],pricing.map(f=>[f.name,f.label,esc(f.date||"—"),amount(f.value,1,1),amount(f.avg,1,1)]))+
+ flowTable(["항목","비중","기본 기여","물량 보정","최종 기여"],factors.map(f=>[f.name,f.w+"%",flowNum(f.contribution)?krSigned(f.contribution-f.bonus):"—",flowNum(f.delta)?krSigned(f.bonus):"—",krSigned(f.contribution)]))+
+ '<p>출처 · <a href="https://ecos.bok.or.kr/" target="_blank" rel="noopener">한국은행 ECOS</a> 시장금리 817Y002, 기준금리 722Y001. KORIBOR는 은행채 조달 비용의 대체 지표입니다. 발행액에는 기존 빚을 갚기 위한 발행도 포함됩니다.</p></details></div>';
+}
+function krGroups(model,rows){
+ const credit=model.factors.find(f=>f.key==="credit");
+ return model.groups.map((g,i)=>'<div class="krBlock"><h3>0'+(i+1)+'　'+g.name+' <small>'+g.w+'%</small></h3><p class="sub">'+g.desc+'</p><div class="groupTiles">'+g.keys.map(k=>{
+ if(k!=="credit")return krTile(rows.find(x=>x.key===k));
+ return '<div class="creditBox"><b>회사채 신용스프레드</b><small>AA− 회사채와 국고채의 3년 금리 차이</small><strong>'+amount(credit.value,1,1,false,"bp")+'</strong><small>'+esc(credit.date||"미수신")+' · 한국은행 ECOS</small><p>차이가 커지면 기업의 이자 부담이 상대적으로 높아져 감점하고, 좁아지면 가점합니다.</p><div class="kPoints">지수 기여 '+krSigned(credit.contribution)+'</div></div>';
+ }).join("")+'</div></div>').join("");
+}
+const krSupplyNotes={
+ bond:'<b>만기와 순발행 · 주간 사례</b><br>2026.11.30~12.04 은행채 발행 7.9000조 원 − 만기 4.6908조 원 = 순발행 +3.2092조 원.<br>위 월간 공모 통계와 범위 및 기간이 달라 점수에서 제외했습니다. <a href="https://file.alphasquare.co.kr/media/pdfs/market-report/Weekly20261208%EC%8B%A0%ED%95%9C%ED%88%AC%EC%9E%90%EC%A6%9D%EA%B6%8C.pdf#page=5" target="_blank" rel="noopener">신한투자증권 · 인포맥스 ↗</a>',
+ cp:'<b>발행 잔액 변화 · 월간 사례</b><br>2026년 <a href="https://m.dailian.co.kr/news/view/1706379" target="_blank" rel="noopener">9월 말 246.8000조 원</a> → <a href="https://www.hankyung.com/article/202612010870r" target="_blank" rel="noopener">10월 말 266.3009조 원</a>. 잔액은 19.5009조 원 늘었습니다. 조기 상환 등이 있어 만기도래액과 확정 순발행액은 따로 확인해야 합니다.',
+ cd:'<b>만기와 순발행</b><br>월 발행액과 같은 범위의 상환액이 확인되지 않아 순발행액은 표시하지 않습니다.'
+};
+
 const krGuide={
  mmf:["단기 금융상품에 투자하는 펀드","돈을 짧게 맡겨 두려는 수요가 커졌을 수 있어요.","다른 투자처로 옮기거나 결제에 쓸 돈을 찾았을 수 있어요.","주식 매수로 이어졌는지는 증시 자금 흐름도 확인하세요."],
  retail:["고객이 증권사에 단기로 맡긴 자금","고객이 단기 운용을 선호하거나 증권사가 높은 금리로 자금을 모았을 수 있어요.","만기 자금을 인출했거나 다른 상품으로 옮겼을 수 있어요.","RP는 증권사가 채권을 팔고 약속한 날에 다시 사는 거래예요. 예금과 RP의 금리 차이도 살펴보세요."],
@@ -1366,18 +1524,19 @@ function explainKr(x){
  const change=flowNum(x.change)?Number(x.change.toFixed(x.dp)):null;
  const period=x.freq==="D"?"20거래일 전":x.comp;
  const item=(name,copy,active)=>'<div'+(active?' class="matches"':'')+'><b>'+name+'</b>'+(active?'<small>'+period+' 대비 '+(change>0?'증가':'감소')+'</small>':'')+'<p>'+copy+'</p></div>';
- return '<div class="krReading" aria-live="polite"><h3>'+krGuide[x.key][0]+'</h3><div>'+item("늘면",up,change>0)+item("줄면",down,change<0)+'</div><p><b>함께 볼 점</b> '+check+'</p></div>';
+ return '<div class="krReading" aria-live="polite"><h3>'+krGuide[x.key][0]+'</h3><div>'+item("늘면",up,change>0)+item("줄면",down,change<0)+'</div><p><b>함께 볼 점</b> '+check+'</p>'+krImpact(x)+'</div>';
 }
 
 function krTile(x){
  const pts=x.points.slice(-44),values=pts.map(p=>p[1]),lo=Math.min(...values),span=Math.max(...values)-lo;
  const bars=values.map((v,i)=>'<rect x="'+((i+.15)*150/values.length)+'" y="'+(32-30*v/(Math.max(...values)||1))+'" width="'+(105/values.length)+'" height="'+(30*v/(Math.max(...values)||1))+'" fill="currentColor"></rect>').join("");
  const line=!x.url&&x.freq==="M"&&values.length?'<svg viewBox="0 0 150 34" preserveAspectRatio="none" aria-hidden="true">'+bars+'</svg>':pts.length>1?'<svg viewBox="0 0 150 34" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.8" vector-effect="non-scaling-stroke" points="'+values.map((v,i)=>[i*148/(pts.length-1)+1,span?31-(v-lo)*28/span:17].join(",")).join(" ")+'"/></svg>':"";
- return '<button data-kr="'+x.key+'" aria-haspopup="dialog" aria-controls="krDialog" aria-expanded="'+(krPick===x.key)+'"><b>'+x.name+'</b><span class="krBrief">'+krGuide[x.key][0]+'</span><small>'+x.measure+' · '+x.label(x.date)+'</small><strong>'+amount(x.last,1,x.dp)+'</strong>'+line+'<small>'+x.comp+' '+amount(x.change,1,x.dp,true)+'</small><small>'+(x.old?"이전 자료 · ":"")+(!x.date?(krReleaseState==="loading"&&!x.url?"조회 중":"자료 미수신"):x.url?"자동 수집":"발표자료 · 수동 갱신")+'</small></button>';
+ return '<button data-kr="'+x.key+'" aria-haspopup="dialog" aria-controls="krDialog" aria-expanded="'+(krPick===x.key)+'"><b>'+x.name+'</b><span class="krBrief">'+krGuide[x.key][0]+'</span><small>'+x.measure+' · '+x.label(x.date)+'</small><strong>'+amount(x.last,1,x.dp)+'</strong>'+line+'<small>'+x.comp+' '+amount(x.change,1,x.dp,true)+'</small><small>'+(x.old?"이전 자료 · ":"")+(!x.date?(krReleaseState==="loading"&&!x.url?"조회 중":"자료 미수신"):x.url?"자동 수집":"발표자료 · 수동 갱신")+'</small><span class="kPoints">지수 기여 '+krSigned(x.score.contribution)+'</span></button>';
 }
 function showDomestic(root,f){
- const rows=krIndicators(f);
- root.innerHTML='<div class="krDash"><h3>국내 유동성 <small>조 원</small></h3><p class="sub">카드를 누르면 지표 해설과 그래프가 상세 창에 열립니다. 빨강은 증가, 파랑은 감소입니다. 작은 그래프는 지표마다 눈금이 다릅니다.</p><div id="krTiles">'+rows.map(krTile).join("")+'</div></div>';
+ const data=krIndicators(f),model=scoreKR(data,D.conditions||{});
+ const rows=KR_GROUPS.flatMap(g=>g[2]).map(k=>data.find(r=>r.key===k)).filter(Boolean);
+ root.innerHTML='<div class="krDash">'+krSummary(model)+'<h3 style="margin-top:22px">구성 지표 <small>금액 단위 · 조 원</small></h3><p class="sub">금액과 지수 기여도는 다르게 움직일 수 있습니다. 금액 카드를 누르면 이유와 추이가 표시됩니다.</p><div id="krTiles">'+krGroups(model,rows)+'</div></div>';
  function choose(key){
  const x=rows.find(r=>r.key===key);krPick=x.key;
  root.querySelectorAll("[data-kr]").forEach(b=>b.setAttribute("aria-expanded",String(b.dataset.kr===key)));
@@ -1397,13 +1556,20 @@ function showDomestic(root,f){
  const links=(x.url?'<a href="'+x.url+'" target="_blank" rel="noopener">통계 출처 ↗</a>':"");
  const table=flowTable(["기준","조 원","출처"],x.points.slice(-6).reverse().map(([d,v,url,note])=>[x.label(d)+(note?" 추정":""),amount(v,1,x.dp),url?'<a href="'+esc(url)+'" target="_blank" rel="noopener">자료 ↗</a>':"자동"]));
  area.insertAdjacentHTML("beforeend",'<div class="card"><h3>'+x.name+' · 최근 관측값</h3><p class="sub">'+x.source+' '+links+'</p>'+table+extra+x.points.filter(r=>r[3]).map(r=>'<p class="sub">'+x.label(r[0])+' · '+esc(r[3])+'</p>').join("")+'</div>');
+ if(krSupplyNotes[x.key])area.insertAdjacentHTML("beforeend",'<div class="card krCase">'+krSupplyNotes[x.key]+'</div>');
  area.scrollTop=0;
  }
  const move=step=>choose(rows[(rows.findIndex(x=>x.key===krPick)+step+rows.length)%rows.length].key);
  $("#krPrev").onclick=()=>move(-1);
  $("#krNext").onclick=()=>move(1);
  if(krDialog.open&&krPick)choose(krPick);
- if(krReleaseState==="error")root.querySelector(".krDash .sub").insertAdjacentHTML("afterend",'<div class="banner">발표자료를 불러오지 못했습니다. <button class="btn" id="krRetry">다시 시도</button></div>');
+ const creditSeries=model.factors.find(f=>f.key==="credit");
+ const creditHost=root.querySelector(".creditBox");
+ if(creditSeries.pts?.length>1){
+ const pts=creditSeries.pts.slice(-60),vals=pts.map(p=>p[1]),lo=Math.min(...vals),span=Math.max(...vals)-lo;
+ creditHost.querySelector("strong").insertAdjacentHTML("afterend",'<svg viewBox="0 0 180 36" role="img" aria-label="회사채 신용스프레드 최근 60개 관측값" preserveAspectRatio="none" style="color:var(--chart);height:34px;width:100%"><polyline fill="none" stroke="currentColor" stroke-width="1.8" vector-effect="non-scaling-stroke" points="'+vals.map((v,i)=>[i*178/(pts.length-1)+1,span?33-(v-lo)*30/span:18].join(",")).join(" ")+'"/></svg>');
+ }
+ if(krReleaseState==="error")root.querySelector(".krDash > .sub").insertAdjacentHTML("afterend",'<div class="banner">발표자료를 불러오지 못했습니다. <button class="btn" id="krRetry">다시 시도</button></div>');
  if($("#krRetry"))$("#krRetry").onclick=readReleases;
  $("#krTiles").onclick=e=>{const b=e.target.closest("button");if(b){krDialog.trigger=b;choose(b.dataset.kr)}};
 }
