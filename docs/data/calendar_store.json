@@ -2212,5 +2212,14 @@
 "forecast": "",
 "previous": "",
 "actual": null
+},
+"2026-12-15T19:02:00-05:00|AUD|MI Leading Index m/m": {
+"date": "2026-12-15T19:02:00-05:00",
+"country": "AUD",
+"title": "MI Leading Index m/m",
+"impact": "Low",
+"forecast": "",
+"previous": "0.0%",
+"actual": null
 }
 }
