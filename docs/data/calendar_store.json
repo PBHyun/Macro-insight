@@ -1705,7 +1705,7 @@
 "country": "USD",
 "title": "Flash Services PMI",
 "impact": "Low",
-"forecast": "54.4",
+"forecast": "54.5",
 "previous": "54.7",
 "actual": null
 },
@@ -1723,7 +1723,7 @@
 "country": "USD",
 "title": "NAHB Housing Market Index",
 "impact": "Low",
-"forecast": "26",
+"forecast": "25",
 "previous": "25",
 "actual": null
 },
@@ -1732,7 +1732,7 @@
 "country": "USD",
 "title": "Crude Oil Inventories",
 "impact": "Low",
-"forecast": "",
+"forecast": "2.1M",
 "previous": "2.4M",
 "actual": null
 },
@@ -1885,7 +1885,7 @@
 "country": "CAD",
 "title": "NHPI m/m",
 "impact": "Low",
-"forecast": "",
+"forecast": "-0.1%",
 "previous": "-0.2%",
 "actual": null
 },
@@ -1957,7 +1957,7 @@
 "country": "USD",
 "title": "Pending Home Sales m/m",
 "impact": "Low",
-"forecast": "-0.1%",
+"forecast": "0.2%",
 "previous": "-4.7%",
 "actual": null
 },
@@ -1966,7 +1966,7 @@
 "country": "USD",
 "title": "Natural Gas Storage",
 "impact": "Low",
-"forecast": "",
+"forecast": "-43B",
 "previous": "-23B",
 "actual": null
 },
@@ -2128,7 +2128,7 @@
 "country": "USD",
 "title": "Current Account",
 "impact": "Low",
-"forecast": "-327B",
+"forecast": "-328B",
 "previous": "-246B",
 "actual": null
 },
@@ -2184,6 +2184,33 @@
 "impact": "Low",
 "forecast": "220B",
 "previous": "-100B",
+"actual": null
+},
+"2026-12-15T09:13:00-05:00|NZD|GDT Price Index": {
+"date": "2026-12-15T09:13:00-05:00",
+"country": "NZD",
+"title": "GDT Price Index",
+"impact": "Low",
+"forecast": "",
+"previous": "-3.6%",
+"actual": null
+},
+"2026-12-15T18:45:00-05:00|AUD|MI Leading Index m/m": {
+"date": "2026-12-15T18:45:00-05:00",
+"country": "AUD",
+"title": "MI Leading Index m/m",
+"impact": "Low",
+"forecast": "",
+"previous": "0.0%",
+"actual": null
+},
+"2026-12-17T07:00:00-05:00|GBP|BOE Inflation Letter": {
+"date": "2026-12-17T07:00:00-05:00",
+"country": "GBP",
+"title": "BOE Inflation Letter",
+"impact": "Low",
+"forecast": "",
+"previous": "",
 "actual": null
 }
 }
