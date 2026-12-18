@@ -244,30 +244,6 @@ def capture_ntnf(df):
             if len(s) >= 2:
                 BR_FIXED[key] = s
 
-def ntnf_live():
-    """Tesouro Direto 실시간 시세(당일 오전 매수가). 국고청 CSV는 다음 날 올라와서 하루 이상 늦음 → 최신이면 덧붙임.
-    반환: (기준일, 수익률 %, 1좌 가격 BRL) 또는 None. 판매 중단 시간엔 0이 와서 버림."""
-    url = "https://www.tesourodireto.com.br/json/br/com/b3/tesourodireto/service/api/treasurybondsinfo.json"
-    try:
-        js = get(url, timeout=30, headers={"Accept": "application/json", "Referer": "https://www.tesourodireto.com.br/"}).json()["response"]
-        day = pd.Timestamp(str(js["TrsrBondMkt"]["qtnDtTm"])[:10])
-        for b in js["TrsrBdTradgList"]:
-            t = b["TrsrBd"]
-            if str(t.get("mtrtyDt", ""))[:10] == "2037-01-01" and "Juros Semestrais" in t.get("nm", "") and "Prefixado" in t.get("nm", ""):
-                y, pu = float(t.get("anulInvstmtRate") or 0), float(t.get("untrInvstmtVal") or 0)
-                if y > 0 and pu > 0 and day <= pd.Timestamp(TODAY):
-                    return day, y, pu
-    except Exception as e:  # noqa: BLE001
-        ERRORS.append(f"브라질 실시간 시세(보조): {type(e).__name__}")
-    return None
-
-
-def _add_live(s: pd.Series, day, v) -> pd.Series:
-    if len(s) and day > s.index.max():
-        s = pd.concat([s, pd.Series({day: v})]).sort_index()
-    return s
-
-
 def brazil_10y() -> tuple[pd.Series, str]:
     """NTN-F(Tesouro Prefixado c/ Juros Semestrais) 중 만기가 10년에 가장 가까운 종목의 매수 금리."""
     url = ("https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/"
@@ -283,16 +259,7 @@ def brazil_10y() -> tuple[pd.Series, str]:
         capture_ntnf(df)
         df["gap"] = ((df["mat"] - df["base"]).dt.days / 365.25 - 10).abs()
         pick = df.sort_values("gap").groupby("base").head(1).set_index("base").sort_index()
-        out = pd.to_numeric(pick["Taxa Compra Manha"], errors="coerce").dropna()
-        live = ntnf_live()
-        if live:
-            day, y, pu = live
-            if "yield" in BR_FIXED:
-                BR_FIXED["yield"] = _add_live(BR_FIXED["yield"], day, y)
-                BR_FIXED["price"] = _add_live(BR_FIXED.get("price", pd.Series(dtype=float)), day, pu)
-            if len(pick) and pick["mat"].iloc[-1] == pd.Timestamp("2037-01-01"):   # 10년 근사 종목이 2037년물일 때만
-                out = _add_live(out, day, y)
-        return out, "NTN-F 근사(Tesouro Direto)"
+        return pd.to_numeric(pick["Taxa Compra Manha"], errors="coerce").dropna(), "NTN-F 근사(Tesouro Direto)"
     except Exception as e:  # noqa: BLE001
         ERRORS.append(f"브라질 NTN-F: {e} → FRED 월간 장기금리로 대체")
         return fred("IRLTLT01BRM156N", "2020-01-01"), "OECD 장기금리(월간, FRED)"
