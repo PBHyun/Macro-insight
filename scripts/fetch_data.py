@@ -1673,11 +1673,39 @@ def main() -> None:
     data["stale"] = stale
     archive(data)
     data["errors"] = [e.split(":")[0][:60] + ": 수집 확인 필요" for e in ERRORS[:80]]
+    data["item_status"] = item_status(data, prev)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(clean(data), ensure_ascii=False, separators=(",", ":"), default=str), "utf-8")
     log(f"완료: {OUT} ({OUT.stat().st_size/1024:.0f} KB), 오류 {len(ERRORS)}건, 이전값 유지 {stale}")
     for e in ERRORS:
         log("  ! " + e)
+
+
+def item_status(data: dict, prev: dict) -> list:
+    """항목별 최신 여부 (2026-12-21 추가). 묶음 단위 stale 만으로는 묶음 안 한 항목이 실패해 지난 값이 나가도 알 수 없어서,
+    실패한 항목마다 '언제부터 실패 중인지'를 이어서 기록한다. 이 파일을 읽는 도구는 여기에 있는 항목을 계산에서 빼거나 '지난 값'으로 표시한다.
+    status: 실패(이전 값 유지) / 대체 값(fallback) / 묶음 전체 이전 값"""
+    today = NOW.strftime("%Y-%m-%d")
+    before = {x["item"]: x for x in (prev.get("item_status") or []) if isinstance(x, dict) and x.get("item")}
+    rows = {}
+    for e in ERRORS:
+        name = e.split(":")[0].strip("[] ")[:60]
+        if name:
+            rows[name] = "실패(이전 값 유지)"
+    for k, v in (data.get("krLiquidity") or {}).items():
+        if isinstance(v, dict) and v.get("fallback"):
+            rows[f"krLiquidity.{k}"] = "대체 값(fallback)"
+    for k in data.get("stale") or []:
+        rows[k] = "묶음 전체 이전 값"
+    out = []
+    for name, st in rows.items():
+        since = (before.get(name) or {}).get("since") or today
+        try:
+            days = (datetime.strptime(today, "%Y-%m-%d") - datetime.strptime(since, "%Y-%m-%d")).days
+        except Exception:  # noqa: BLE001
+            days = 0
+        out.append({"item": name, "status": st, "since": since, "days": days})
+    return sorted(out, key=lambda x: -x["days"])
 
 
 if __name__ == "__main__":
