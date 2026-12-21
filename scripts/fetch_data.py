@@ -1330,10 +1330,21 @@ def customs_item(hs: str, start_ym: str, end_ym: str) -> dict[str, float]:
     if not key:
         raise RuntimeError("DATA_GO_KR_KEY 미설정")
     url = "https://apis.data.go.kr/1220000/nitemtrade/getNitemtradeList"
-    r = requests.get(url, params={"serviceKey": key, "strtYymm": start_ym, "endYymm": end_ym, "hsSgn": hs},
-                     headers=UA, timeout=30)
-    r.raise_for_status()
-    root = ET.fromstring(r.content)
+    import time
+    last_err = None
+    for wait in (0, 5):   # (12/21) GitHub 서버에서 접속이 자주 끊겨 한 번 더 시도
+        if wait:
+            time.sleep(wait)
+        try:
+            r = requests.get(url, params={"serviceKey": key, "strtYymm": start_ym, "endYymm": end_ym, "hsSgn": hs},
+                             headers=UA, timeout=30)
+            r.raise_for_status()
+            root = ET.fromstring(r.content)
+            break
+        except Exception as e:  # noqa: BLE001
+            last_err = e
+    else:
+        raise last_err
     out: dict[str, float] = {}
     for it in root.iter("item"):
         ym = (it.findtext("year") or "").replace(".", "")
@@ -1344,13 +1355,41 @@ def customs_item(hs: str, start_ym: str, end_ym: str) -> dict[str, float]:
     return out
 
 
+EXPORT_STORE = OUT.parent / "exports_store.json"
+EXPORT_REFRESH_DAYS = 7      # 월간 자료라 품목마다 이 기간 안에 받은 최신 달 자료가 있으면 다시 받지 않음
+
+
+def _export_store() -> dict:
+    try:
+        return json.loads(EXPORT_STORE.read_text("utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def build_exports() -> dict:
+    """(12/21) 품목별 마지막 성공값을 exports_store.json 에 보관.
+    관세청 API 가 실패한 품목은 화면에서 빠지지 않고 저장값을 '이전 수집값'으로 표시
+    (12/13 이후 반도체가 통째로 빠졌던 문제)."""
     end = TODAY.replace(day=1) - timedelta(days=1)
     start = date(end.year - 2, 1, 1)
     s_ym, e_ym = start.strftime("%Y%m"), end.strftime("%Y%m")
+    store = _export_store()
     items = []
     total: dict[str, float] = {}
+    fails = 0   # 연속 실패 품목 수: 2개 연속 실패면 이번 실행은 API 를 더 부르지 않음 (실행 시간 보호)
     for name, codes in C.EXPORT_ITEMS:
+        saved = store.get(name) or {}
+        if fails >= 2:
+            if saved.get("item"):
+                items.append({**saved["item"], "cached": True})
+            continue
+        try:
+            fresh_days = (TODAY - date.fromisoformat(saved.get("fetched", "1900-01-01"))).days
+        except ValueError:
+            fresh_days = 9999
+        if saved.get("item") and saved["item"].get("month", "").replace("-", "") >= e_ym and fresh_days < EXPORT_REFRESH_DAYS:
+            items.append({**saved["item"]})   # 이번 달 자료를 최근에 받아 둠 → API 호출 생략
+            continue
         agg: dict[str, float] = {}
         try:
             # API는 한 번에 최대 1년 조회 → 연도별로 나눠 요청
@@ -1363,10 +1402,15 @@ def build_exports() -> dict:
                 y += 1
         except Exception as e:  # noqa: BLE001
             ERRORS.append(f"수출 {name}: {e}")
+            fails += 1
+            if saved.get("item"):
+                items.append({**saved["item"], "cached": True})
             if "미설정" in str(e):
                 break
             continue
         if not agg:
+            if saved.get("item"):
+                items.append({**saved["item"], "cached": True})
             continue
         months = sorted(agg)
         last = months[-1]
@@ -1375,9 +1419,17 @@ def build_exports() -> dict:
         yoy = r2((agg[last] / agg[prev_y] - 1) * 100) if agg.get(prev_y) else None
         for k, v in agg.items():
             total[k] = total.get(k, 0) + v
-        items.append({"name": name, "hs": ", ".join(codes), "month": f"{last[:4]}-{last[4:]}",
-                      "value": r2(cur, 0), "yoy": yoy,
-                      "series": [[f"{m[:4]}-{m[4:]}", r2(agg[m] / 1e6, 0)] for m in months[-25:]]})
+        fails = 0
+        item = {"name": name, "hs": ", ".join(codes), "month": f"{last[:4]}-{last[4:]}",
+                "value": r2(cur, 0), "yoy": yoy,
+                "series": [[f"{m[:4]}-{m[4:]}", r2(agg[m] / 1e6, 0)] for m in months[-25:]]}
+        items.append(item)
+        store[name] = {"fetched": TODAY.isoformat(), "item": item}
+    try:
+        EXPORT_STORE.parent.mkdir(parents=True, exist_ok=True)
+        EXPORT_STORE.write_text(json.dumps(clean(store), ensure_ascii=False, allow_nan=False), "utf-8")
+    except Exception as e:  # noqa: BLE001
+        ERRORS.append(f"수출 저장본: {e}")
     items.sort(key=lambda x: -(x["value"] or 0))
     return {"unit": "백만 달러", "items": items,
             "note": "HS 4단위 합산 근사치로, 산업부 MTI 품목 분류 발표치와 다를 수 있음"}
@@ -1498,6 +1550,63 @@ def add_research(data, prev):
         data["exports"] = exports
 
 
+# ── (12/21) 날짜 역행·항목 누락 방지 ─────────────────────────
+STALE_KEEP_DAYS = 7   # 직전 값을 대신 보여줄 최대 기간(자료 기준일 기준)
+
+
+def keep_newer(key: str, new, old):
+    """야후 등이 마지막 봉을 빠뜨려 새 값의 날짜가 직전 실행보다 오래된 경우,
+    또는 항목이 통째로 빠진 경우 직전 값을 유지하고 fallback 표시.
+    (예: 12/16 저녁 S&P500·나스닥·다우가 12/14 값으로 되돌아감)"""
+    if not isinstance(new, list) or not isinstance(old, list) or not old:
+        return new, []
+    grouped = any(isinstance(x, dict) and "items" in x for x in old + new)
+    kept: list[str] = []
+
+    def fresh_enough(d: str) -> bool:
+        try:
+            return (TODAY - date.fromisoformat(str(d)[:10])).days <= STALE_KEEP_DAYS
+        except ValueError:
+            return False
+
+    def merge(new_items: list, old_items: list) -> list:
+        out = list(new_items)
+        idx = {x.get("name"): i for i, x in enumerate(out) if isinstance(x, dict)}
+        for o in old_items:
+            if not isinstance(o, dict) or not o.get("date"):
+                continue
+            nm = o.get("name")
+            if nm in idx:
+                n = out[idx[nm]]
+                if str(n.get("date") or "") < str(o["date"]) and fresh_enough(o["date"]):
+                    out[idx[nm]] = {**o, "fallback": True}
+                    kept.append(nm)
+            elif fresh_enough(o["date"]):
+                out.append({**o, "fallback": True})
+                kept.append(nm)
+        return out
+
+    if grouped:
+        res = [dict(g) for g in new]
+        gidx = {g.get("group"): i for i, g in enumerate(res)}
+        for og in old:
+            if not isinstance(og, dict) or "items" not in og:
+                continue
+            if og.get("group") in gidx:
+                g = res[gidx[og["group"]]]
+                g["items"] = merge(g.get("items") or [], og["items"])
+            else:
+                items = merge([], og["items"])
+                if items:
+                    res.append({**og, "items": items})
+        out = res
+    else:
+        out = merge(new, old)
+    if kept:
+        log(f"  {key}: 새 값이 더 오래되었거나 빠져서 직전 값 유지 {kept}")
+    return out, kept
+
+
 def archive(data):
     # Keep small, timestamped snapshots without news, logs or full chart histories.
     folder = OUT.parent / "history"
@@ -1544,6 +1653,8 @@ def main() -> None:
             if empty and key in prev:
                 val = prev[key]
                 stale.append(key)
+            elif key in ("rates", "fx", "assets", "sentiment") and not prev.get("sample"):
+                val, _ = keep_newer(key, val, prev.get(key) or [])
             data[key] = val
         except Exception as e:  # noqa: BLE001
             ERRORS.append(f"[{key}] {e}")

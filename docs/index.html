@@ -668,7 +668,7 @@ function setupPeriods(){
 function retTable(items,mode,keyPrefix){
   const h=`<table><thead><tr><th>지표</th><th>현재</th>${RCOLS.map(([k,n])=>`<th data-period="${k}">${n}${mode==="bp"?" (bp)":""}</th>`).join("")}<th class="hide-m">기준일</th></tr></thead><tbody>`+
     items.map((it,i)=>`<tr class="row" data-k="${keyPrefix}${i}"><td><b>${esc(it.name)}</b></td><td class="num val">${mode==="bp"?fmtRate(it.value)+"%":fmtVal(it.value)}</td>`+
-      RCOLS.map(([k])=>`<td class="num" data-period="${k}">${fmtChg(it[k],mode)}</td>`).join("")+`<td class="num muted hide-m">${esc((it.date||"").slice(5))}</td></tr>`).join("")+`</tbody></table>`;
+      RCOLS.map(([k])=>`<td class="num" data-period="${k}">${fmtChg(it[k],mode)}</td>`).join("")+`<td class="num muted hide-m">${esc((it.date||"").slice(5))}${it.fallback?'<br><small title="이번 수집에서 더 최신 값을 받지 못해 직전 값을 표시">이전값</small>':""}</td></tr>`).join("")+`</tbody></table>`;
   return h;
 }
 
@@ -688,7 +688,7 @@ function renderRates(){ const gs=D.rates||[]; const root=$("#rates-body");
   root.innerHTML=`<div class="card"><div class="tw"><table><thead><tr><th>지표</th><th>금리</th>${RCOLS.map(([k,n])=>`<th data-period="${k}">${n}</th>`).join("")}<th class="hide-m">기준일</th></tr></thead><tbody>`+
     gs.map((g,gi)=>`<tr><td colspan="9" style="padding-top:14px;color:var(--ink2);font-weight:700;font-size:12px">${esc(g.group)} <span class="muted" style="font-weight:500">· ${esc(g.source)}</span></td></tr>`+
       g.items.map((it,i)=>`<tr class="row" data-k="${gi}_${i}"><td><b>${esc(it.name)}</b></td><td class="num val">${fmtRate(it.value)}${it.name==="한-미 10년"?"%p":"%"}</td>`+
-        RCOLS.map(([k])=>`<td class="num" data-period="${k}">${fmtChg(it[k],"bp")}</td>`).join("")+`<td class="num muted hide-m">${esc((it.date||"").slice(5))}</td></tr>`).join("")).join("")+
+        RCOLS.map(([k])=>`<td class="num" data-period="${k}">${fmtChg(it[k],"bp")}</td>`).join("")+`<td class="num muted hide-m">${esc((it.date||"").slice(5))}${it.fallback?'<br><small title="이번 수집에서 더 최신 값을 받지 못해 직전 값을 표시">이전값</small>':""}</td></tr>`).join("")).join("")+
     `</tbody></table></div><div class="muted" style="font-size:11.5px;margin-top:8px">변화폭 단위는 bp입니다. 한·미 금리차는 두 시장의 공통 기준일로 계산합니다. 브라질 10년은 참고 지표이며 특정 만기 채권의 매매금리와 다를 수 있습니다.</div></div>`;
   bindRows(root,k=>{const [a,b]=k.split("_").map(Number);const it=gs[a].items[b];return{series:[{label:it.name,points:it.series}],opt:{unit:"%"}}},9);
 }
