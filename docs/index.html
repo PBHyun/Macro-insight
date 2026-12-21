@@ -545,12 +545,12 @@ html:has(#krDialog[open]){overflow:hidden;scrollbar-gutter:stable}
 <small>쿠폰을 기말에 함께 환전하는 가정입니다. 세금·수수료·매매 및 환전 스프레드는 제외합니다.</small></div>
 <div class="card"><h3>금리와 환율 읽는 법</h3><p>시장금리가 오르면 기존 고정금리 채권 가격은 일반적으로 하락합니다. 매수 수익률은 만기 기준 연율로, 단기 보유수익률과 다릅니다.</p><p>달러당 헤알이 오르면 달러 대비 헤알 약세입니다. 원화 투자자의 환산 기준은 헤알 1단위당 원화입니다.</p>
 <a href="https://www.tesourotransparente.gov.br/temas/divida-publica-federal/tesouro-direto" target="_blank" rel="noopener">Tesouro Direto ↗</a>　<a href="https://www.bcb.gov.br/controleinflacao/historicotaxasjuros" target="_blank" rel="noopener">브라질 중앙은행 ↗</a></div></div></section>
-<section id="styles"><div class="eyebrow">EQUITY · MARKET BREADTH</div><h2>시장참여도</h2><div class="quick"><a href="#styles">참여율</a><a href="#styles/usStyle">미국 스타일</a><a href="#styles/krBeta">국내 베타</a><a href="#styles/sectorBox">섹터별 강세</a></div>
-<p class="sub">미국·한국 시장별 대표 섹터 ETF 중 종가가 이동평균보다 높은 비율입니다. 전체 상장 종목 통계가 아닙니다. 기준 ETF와 날짜가 다르거나 관측치가 부족한 항목은 제외합니다.</p>
+<section id="styles"><div class="eyebrow">EQUITY · MARKET BREADTH</div><h2>시장참여도</h2><div class="quick"><a href="#styles">참여율</a><a href="#styles/usStyle">미국 스타일</a><a href="#styles/krBeta">국내 대분류</a><a href="#styles/sectorBox">섹터별 강세</a></div>
+<p class="sub">종가가 이동평균보다 높은 종목의 비율입니다. 한국은 코스피·코스닥 보통주 전 종목, 미국은 S&amp;P500·나스닥 유니버스 (Quant Desk 종목 자료). 관측치가 부족한 종목은 제외합니다.</p>
 <div class="grid g2" id="breadth"></div>
 <div class="card" id="usStyle"><h3>미국 스타일별 성과</h3><div class="tw"><table class="stbl"><thead><tr><th>유형 · ETF</th><th>1개월</th><th>3개월</th><th>6개월</th><th>3개월 SPY 대비</th><th>베타</th><th>기준일</th></tr></thead><tbody id="styleRows"></tbody></table></div>
 <p class="sub">Yahoo Finance · 분배금 제외 달러 종가 · 각 ETF와 SPY의 공통 21·63·126거래일 수익률입니다. 베타는 최근 120거래일 일간 수익률로 추정한 SPY 대비 민감도입니다. 과거 수익률은 미래 성과를 보장하지 않습니다.</p></div>
-<div class="card" style="margin-top:16px" id="krBeta"><h3>국내 섹터별 성과와 베타</h3><p class="sub">KODEX 200을 기준으로 같은 거래일의 원화 종가를 비교합니다. 최근 3개월 초과수익률 순입니다.</p><div class="tw"><table class="stbl"><thead><tr><th>섹터 · ETF</th><th>1개월</th><th>3개월</th><th>6개월</th><th>3개월 KODEX 200 대비</th><th>베타</th><th>기준일</th></tr></thead><tbody id="krRows"></tbody></table></div></div><div id="sectorBox"><div class="eyebrow">Sectors</div><h2>섹터별 강세</h2><div class="sub">대표 섹터 ETF 수익률 · 기간 제목을 누르면 정렬 · 섹터를 누르면 구성 상위 5종목과 기준 지수 대비 추이(시작=100)</div>
+<div class="card" style="margin-top:16px" id="krBeta"><h3>국내 대분류별 성과</h3><p class="sub">ETF가 아니라 코스피·코스닥 전 종목을 대분류로 묶은 시총 가중 수익률입니다. 시장 = 국내 전 종목 시총 가중. 60일 시장 대비 초과수익률 순입니다.</p><div class="tw"><table class="stbl"><thead><tr><th>대분류 · 종목 수</th><th>5일</th><th>20일</th><th>60일</th><th>120일</th><th>60일 시장 대비</th><th>상태</th></tr></thead><tbody id="krRows"></tbody></table></div></div><div id="sectorBox"><div class="eyebrow">Sectors</div><h2>섹터별 강세</h2><div class="sub">ETF 대신 종목을 대분류·소분류·테마로 묶어 계산 (Quant Desk 자료 · 국내 코스피·코스닥 전 종목, 미국 S&amp;P500·나스닥) · 업종은 시총 가중, 테마는 동일 비중 · 기간 제목을 누르면 정렬 · 업종을 누르면 대표 종목과 월별 수익률</div>
     <div class="sgrid"><div class="card" id="sec-us"></div><div class="card" id="sec-kr"></div></div></div></section>
 <section id="history"><div class="eyebrow">DATA LOG</div><h2>데이터 수집 이력</h2><p id="health" class="card"></p>
 <div class="card"><label>수집 시점　<select id="snap"></select></label><p class="sub">최근 60회 중 수집 시점을 선택하면 당시 저장한 값이 표시됩니다. 관측일과 수집 시점은 다를 수 있습니다.</p><div id="snapshotBody"></div></div></section></main>
@@ -771,7 +771,35 @@ function renderMacro(){ const all=D.macro||[]; const S=D.macro_summary||{};
 const SECS={us:{sort:"m1",mode:"ret",sel:null,hold:null,per:365},kr:{sort:"m1",mode:"ret",sel:null,hold:null,per:365}};
 const SCOLS=[["w1","1주"],["m1","1개월"],["m3","3개월"],["m6","6개월"],["y1","1년"]];
 const PERS=[[30,"1개월"],[91,"3개월"],[182,"6개월"],[365,"1년"],[1095,"3년"],[1826,"5년"]];
-function renderSectors(){ ["us","kr"].forEach(renderSector); }
+/* (2026-12-21) ETF 대신 Quant Desk 종목 기준 대·소분류·테마 (sectors_summary.json) — 못 받으면 예전 ETF 표 */
+let QS=null; const QSEC={us:{lv:"big",sort:"r20",sel:null},kr:{lv:"big",sort:"r20",sel:null}};
+const QCOLS=[["r1","1일"],["r5","5일"],["r20","20일"],["r60","60일"],["ytd","연초"]];
+const QLBL={"주도 지속":"--up","신규 부상":"--accent","반짝 후 이탈":"--down","꾸준한 강세":"--ink2"};
+async function loadQS(){ try{ const r=await fetch("https://pbhyun.github.io/quant-desk/data/sectors_summary.json",{credentials:"omit",cache:"no-cache",signal:AbortSignal.timeout(20000)}); if(r.ok){QS=await r.json(); renderSectors(); try{renderStyles()}catch(e){console.error(e)}} }catch(e){console.error("Quant Desk 섹터",e)} }
+const qp=v=>v==null?'<span class="muted">–</span>':`<span class="${cls(v)}">${v>0?"+":""}${(v*100).toFixed(1)}%</span>`;
+const qtag=l=>l?`<span style="font-size:10.5px;padding:0 6px;border:1px solid var(${QLBL[l]||"--ink2"});color:var(${QLBL[l]||"--ink2"});border-radius:99px;white-space:nowrap">${esc(l)}</span>`:"";
+function renderSectors(){ if(!QS){ ["us","kr"].forEach(renderSector); return; } ["us","kr"].forEach(renderQSector); }
+function renderQSector(mk){ const M=QS.markets?.[mk.toUpperCase()], st=QSEC[mk], root=$("#sec-"+mk); if(!M){root.innerHTML='<div class="muted">데이터 없음</div>';return;}
+  const L=M.levels.find(l=>l.key===st.lv)||M.levels[0], B=M.bench||{};
+  const gs=[...L.groups].sort((a,b)=>(b[st.sort]??-9)-(a[st.sort]??-9));
+  const cmx={}; QCOLS.forEach(([k])=>cmx[k]=Math.max(...gs.map(g=>Math.abs((g[k]??0)*100)),1));
+  if(!st.sel||!gs.some(g=>g.name===st.sel)) st.sel=gs[0]?.name;
+  let h=`<div class="hd" style="margin-bottom:8px"><div><h3 style="margin:0">${mk==="us"?"미국":"한국"} ${esc(L.name)}</h3><div class="muted" style="font-size:11.5px">${esc(L.src||"")} · ${esc(QS.asof)} · 시장(${M.n.toLocaleString()}종목) 20일 ${qp(B.r20)}</div></div>
+    <div class="seg sm">${M.levels.map(l=>`<button data-v="${l.key}" class="${l.key===L.key?"on":""}">${esc(l.name)}</button>`).join("")}</div></div>
+    <div class="tw" style="max-height:520px;overflow:auto"><table class="stbl"><thead><tr><th>${esc(L.name)}</th>${QCOLS.map(([k,n])=>`<th class="s ${st.sort===k?"on":""}" data-k="${k}">${n}${st.sort===k?" ▼":""}</th>`).join("")}</tr></thead><tbody>
+    <tr><td class="nm"><b>시장 전체</b></td>${QCOLS.map(([k])=>`<td class="num">${qp(B[k])}</td>`).join("")}</tr>`;
+  h+=gs.map(g=>`<tr class="row ${st.sel===g.name?"sel":""}" data-t="${esc(g.name)}"><td class="nm"><b>${esc(g.name)}</b> ${qtag(g.label)}<small>${g.n}종목${g.top5>=3?" · 5위 안 "+g.top5+"개월 연속":""}</small></td>${QCOLS.map(([k])=>`<td class="num h" style="${heat(g[k]==null?null:g[k]*100,cmx[k])}">${qp(g[k])}</td>`).join("")}</tr>`).join("")+`</tbody></table></div><div class="sdet" id="sdet-${mk}"></div>`;
+  root.innerHTML=h;
+  root.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{st.lv=b.dataset.v;st.sel=null;renderQSector(mk);});
+  root.querySelectorAll("th.s").forEach(th=>th.onclick=()=>{st.sort=th.dataset.k;renderQSector(mk);});
+  root.querySelectorAll("tr.row").forEach(tr=>tr.onclick=()=>{st.sel=tr.dataset.t;renderQSector(mk);});
+  const g=gs.find(x=>x.name===st.sel), box=$("#sdet-"+mk); if(!g){box.innerHTML="";return;}
+  const yr=(QS.cur||"").slice(0,4), ms=Object.keys(g.monthly||{}).filter(m=>m.startsWith(yr)).sort(), mmx=Math.max(.01,...ms.map(m=>Math.abs(g.monthly[m])));
+  box.innerHTML=`<h5>${esc(g.name)} 대표 종목 <small>시총 상위 5 · 20일 수익률</small></h5><div class="tw"><table class="htbl"><tbody>${(g.top||[]).map((x,i)=>`<tr><td class="muted">${i+1}</td><td><b>${esc(x.name)}</b> <span class="muted" style="font-size:11px">${esc(x.code)}</span></td><td class="num">${qp(x.r20)}</td></tr>`).join("")}</tbody></table></div>
+    ${ms.length?`<h5 style="margin-top:12px">${yr}년 월별 수익률 <small>진한 막대 = 그 달 상위 25%권 · 숫자 아래 = 업종 간 순위</small></h5><div style="display:grid;grid-template-columns:repeat(${ms.length},1fr);gap:3px;align-items:end;height:70px">${ms.map(m=>{const v=g.monthly[m];return `<div title="${m} ${(v*100).toFixed(1)}%" style="height:${Math.max(3,Math.abs(v)/mmx*66)}px;background:${v>=0?css("--up"):css("--down")};border-radius:3px 3px 0 0;opacity:${(g.pos?.[m]||99)<=Math.ceil(L.groups.length/4)?1:.5}"></div>`}).join("")}</div>
+    <div style="display:grid;grid-template-columns:repeat(${ms.length},1fr);gap:3px;text-align:center;font-size:11px">${ms.map(m=>`<div><span class="muted">${+m.slice(5)}월</span><br>${qp(g.monthly[m])}<br><span class="muted">${g.pos?.[m]?g.pos[m]+"위":""}</span></div>`).join("")}</div>`:""}
+    <div style="margin-top:8px"><a href="https://pbhyun.github.io/quant-desk/#sector" target="_blank" rel="noopener">Quant Desk 섹터 탭에서 종목별 상세·주도주 후보 보기 ↗</a></div>`;
+}
 function renderSector(mk){ const S=(D.sectors||{})[mk]; const st=SECS[mk]; const root=$("#sec-"+mk); if(!S||!S.items){ root.innerHTML='<div class="muted">데이터 없음</div>'; return; }
   const val=(it,k)=>st.mode==="rel"?(it.ticker===S.bench?null:it.rel?.[k]):it[k];
   const items=[...S.items].sort((a,b)=>a.ticker===S.bench?-1:b.ticker===S.bench?1:(val(b,st.sort)??-1e9)-(val(a,st.sort)??-1e9));
@@ -990,7 +1018,10 @@ function breadth(market,n){
 }
 function renderStyles(){
  const r=D.research||{},base=r.SPY?.s||[];
- $("#breadth").innerHTML=["kr","us"].map(m=>{
+ if(QS){ $("#breadth").innerHTML=["KR","US"].map(m=>{ const br=QS.markets?.[m]?.breadth||{};
+   return '<div class="card"><h3>'+(m==="KR"?"한국 (코스피·코스닥 전 종목)":"미국 (S&P500·나스닥)")+' · '+esc(QS.asof)+'</h3>'+["20","60","120"].map(n=>{ const a=br[n]||{},pct=a.total?100*a.above/a.total:0;
+   return `<div class="participation"><span>${n}일선 상회</span><b>${a.total?pct.toFixed(0)+"%":"—"}</b><small>${(a.above||0).toLocaleString()}/${(a.total||0).toLocaleString()}종목</small><progress max="100" value="${pct}"></progress></div>`;}).join("")+'</div>';}).join(""); }
+ else $("#breadth").innerHTML=["kr","us"].map(m=>{
  const market=D.sectors?.[m];
  return '<div class="card"><h3>'+(m==="kr"?"한국":"미국")+' · '+esc(market?.asof)+' '+(D.stale?.includes("sectors")?"이전 수집값":"")+'</h3>'+[20,50,200].map(n=>{
  const a=breadth(market,n),pct=a.total?100*a.count/a.total:0;
@@ -1004,12 +1035,16 @@ function renderStyles(){
  });
  const styleCompare=Object.entries(STYLE_NAMES).filter(([t])=>t!=="SPY").map(([t,n])=>[n,styleStats(aligned(r[t]?.s||[],base),63)?.excess]);
  const krCompare=items.filter(x=>x.ticker!==kr.bench).map(x=>[x.name,styleStats(aligned(x.s||[],benchmark),63)?.excess]).filter(x=>flowNum(x[1])).sort((a,b)=>b[1]-a[1]);
- for(const [id,rows,caption] of [["usStyle",styleCompare,"3개월 SPY 대비 초과수익률"],["krBeta",krCompare.length>8?[...krCompare.slice(0,4),...krCompare.slice(-4)]:krCompare,"3개월 KODEX 200 대비 초과수익률"+(krCompare.length>8?" · 상하위 각 4개":"")]]){
+ for(const [id,rows,caption] of [["usStyle",styleCompare,"3개월 SPY 대비 초과수익률"],...(QS?[]:[["krBeta",krCompare.length>8?[...krCompare.slice(0,4),...krCompare.slice(-4)]:krCompare,"3개월 KODEX 200 대비 초과수익률"+(krCompare.length>8?" · 상하위 각 4개":"")]])]){
  const card=document.getElementById(id),bars=balanceBars(rows,"%p");
  card.querySelector(".relativePlot")?.remove();
  if(bars)card.querySelector(".tw").insertAdjacentHTML("beforebegin",'<div class="relativePlot"><div class="sub">'+caption+'</div>'+bars+'</div>');
  }
- $("#krRows").innerHTML=local.sort((a,b)=>(b.excess??-Infinity)-(a.excess??-Infinity)).map(x=>x.html).join("")||'<tr><td colspan="7">자료 미수신</td></tr>';
+ if(QS?.markets?.KR){ const K=QS.markets.KR, BK=K.bench||{}, big=(K.levels.find(l=>l.key==="big")||{groups:[]}).groups.map(g=>({...g,ex:g.r60==null||BK.r60==null?null:g.r60-BK.r60})).sort((a,b)=>(b.ex??-9)-(a.ex??-9));
+   $("#krRows").innerHTML=big.map(g=>'<tr><td><b>'+esc(g.name)+'</b> · '+g.n+'종목</td>'+["r5","r20","r60","r120"].map(k=>'<td>'+qp(g[k])+'</td>').join("")+'<td>'+(g.ex==null?"–":`<span class="${cls(g.ex)}">${g.ex>0?"+":""}${(g.ex*100).toFixed(1)}%p</span>`)+'</td><td>'+qtag(g.label)+'</td></tr>').join("");
+   const card=document.getElementById("krBeta"); card.querySelector(".relativePlot")?.remove(); const rows=big.filter(g=>g.ex!=null).map(g=>[g.name,g.ex*100]), bars=balanceBars(rows.length>10?[...rows.slice(0,5),...rows.slice(-5)]:rows,"%p");
+   if(bars)card.querySelector(".tw").insertAdjacentHTML("beforebegin",'<div class="relativePlot"><div class="sub">60일 시장 대비 초과수익률'+(rows.length>10?" · 상하위 각 5개":"")+'</div>'+bars+'</div>'); }
+ else $("#krRows").innerHTML=local.sort((a,b)=>(b.excess??-Infinity)-(a.excess??-Infinity)).map(x=>x.html).join("")||'<tr><td colspan="7">자료 미수신</td></tr>';
  $("#styleRows").innerHTML=Object.entries(STYLE_NAMES).map(([t,name])=>{
  const pair=aligned(r[t]?.s||[],base),date=pair.at(-1)?.[0],beta=styleStats(pair,120)?.beta;
  const warn=r[t]?.fallback||r.SPY?.fallback?"이전값":date&&(date!==base.at(-1)?.[0]||marketAge(date))?"기준일 확인":"";
@@ -1624,7 +1659,7 @@ function renderAll(){ if(!D) return;
   하루 2회(08:40, 18:40 KST) 자동 갱신. 개인 참고용이며 투자 권유가 아닙니다. 시세는 지연·오류가 있을 수 있습니다.${(D.errors||[]).length?`<details style="margin-top:6px"><summary>수집 로그 (${D.errors.length}건)</summary>${D.errors.map(esc).join("<br>")}</details>`:""}`;
 }
 
-fetch("data/market.json?t="+Date.now()).then(r=>r.json()).then(j=>{D=j;renderAll();route();readReleases();loadFlows();})
+fetch("data/market.json?t="+Date.now()).then(r=>r.json()).then(j=>{D=j;renderAll();route();readReleases();loadFlows();loadQS();})
   .catch(e=>{$("#stamp").textContent="데이터를 불러오지 못했습니다";console.error(e);route();});
 </script>
 </body>
