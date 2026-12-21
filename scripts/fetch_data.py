@@ -1689,7 +1689,7 @@ def item_status(data: dict, prev: dict) -> list:
     before = {x["item"]: x for x in (prev.get("item_status") or []) if isinstance(x, dict) and x.get("item")}
     rows = {}
     for e in ERRORS:
-        name = e.split(":")[0].strip("[] ")[:60]
+        name = (e[1:e.index("]")] if e.startswith("[") and "]" in e else e.split(":")[0]).strip()[:60]
         if name:
             rows[name] = "실패(이전 값 유지)"
     for k, v in (data.get("krLiquidity") or {}).items():
