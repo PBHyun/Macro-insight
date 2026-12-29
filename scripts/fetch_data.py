@@ -42,6 +42,7 @@ TODAY = NOW.date()
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 ERRORS: list[str] = []
+FALLBACKS: list = []   # (12/29) 원래 출처가 실패해 대체 출처로 채운 항목 → item_status 에 '대체 값(fallback)'
 
 
 def log(msg: str) -> None:
@@ -935,7 +936,67 @@ def nasdaq_earnings(start: date, days: int) -> list:
                         "eps": r.get("epsForecast") or None, "lastEps": r.get("lastYearEPS") or None,
                         "nEst": r.get("noOfEsts") or None, "fq": r.get("fiscalQuarterEnding") or None,
                         "when": "장전" if "pre" in t else "장후" if "after" in t else ""})
+    if fails or not out:
+        # (12/29) api.nasdaq.com 이 GitHub 서버에 응답하지 않아(12/21~ 시간 초과) 실적 일정이 통째로 비던 문제 → 야후 실적 캘린더로 대체
+        try:
+            yo = yahoo_earnings(start, days)
+        except Exception as e:  # noqa: BLE001
+            ERRORS.append(f"야후 실적(대체): {e}")
+            yo = []
+        if yo:
+            have = {(x["date"], x["symbol"]) for x in out}
+            out += [x for x in yo if (x["date"], x["symbol"]) not in have]
+            ERRORS[:] = [e for e in ERRORS if not e.startswith("나스닥 실적")]
+            FALLBACKS.append("나스닥 실적")
+            print(f"  · 나스닥 실적 실패 → 야후 실적 캘린더로 {len(yo)}건 대체", flush=True)
     out.sort(key=lambda x: (x["date"], -x["mcap"]))
+    return out
+
+
+def yahoo_earnings(start: date, days: int) -> list:
+    """대체 출처: 야후 실적 캘린더(yfinance Calendars). nasdaq_earnings 와 같은 모양으로 돌려줌.
+    야후에는 전년 동기 EPS·애널리스트 수가 없어 None."""
+    import yfinance as yf
+    if not hasattr(yf, "Calendars"):
+        raise RuntimeError(f"yfinance {getattr(yf, '__version__', '?')} 에 Calendars 없음")
+    end = start + timedelta(days=max(days, 1))
+    cal = yf.Calendars(start=start.isoformat(), end=end.isoformat())
+    frames, off = [], 0
+    while off < 500:
+        df = cal.get_earnings_calendar(market_cap=C.EARNINGS_MIN_MCAP, filter_most_active=False,
+                                       limit=100, offset=off, force=True)
+        if df is None or df.empty:
+            break
+        frames.append(df)
+        if len(df) < 100:
+            break
+        off += 100
+    if not frames:
+        return []
+    import pandas as pd
+    df = pd.concat(frames)
+    out, seen = [], set()
+    for sym, r in df.iterrows():
+        sym = str(sym or "").strip()
+        mcap = fnum(r.get("Marketcap")) or 0
+        if mcap < C.EARNINGS_MIN_MCAP or not sym or "." in sym:
+            continue
+        ts = pd.Timestamp(r.get("Event Start Date"))
+        if pd.isna(ts):
+            continue
+        if ts.tzinfo is not None:
+            ts = ts.tz_convert("America/New_York")
+        d = ts.date()
+        if not (start <= d <= end) or (d.isoformat(), sym) in seen:
+            continue
+        seen.add((d.isoformat(), sym))
+        t = str(r.get("Timing") or "").upper()
+        eps = fnum(r.get("EPS Estimate"))
+        fq = re.search(r"Q[1-4]\s*\d{4}", str(r.get("Event Name") or ""))
+        out.append({"date": d.isoformat(), "symbol": sym, "name": r.get("Company") or sym, "mcap": round(mcap / 1e9),
+                    "eps": f"${eps:.2f}" if eps is not None else None, "lastEps": None, "nEst": None,
+                    "fq": fq.group(0) if fq else None,
+                    "when": "장전" if t == "BMO" else "장후" if t == "AMC" else ""})
     return out
 
 
@@ -1695,6 +1756,8 @@ def item_status(data: dict, prev: dict) -> list:
     for k, v in (data.get("krLiquidity") or {}).items():
         if isinstance(v, dict) and v.get("fallback"):
             rows[f"krLiquidity.{k}"] = "대체 값(fallback)"
+    for name in FALLBACKS:
+        rows[name] = "대체 값(fallback)"
     for k in data.get("stale") or []:
         rows[k] = "묶음 전체 이전 값"
     out = []
