@@ -975,6 +975,7 @@ def yahoo_earnings(start: date, days: int) -> list:
         return []
     import pandas as pd
     df = pd.concat(frames)
+    df = df.sort_values("Marketcap", ascending=False) if "Marketcap" in df.columns else df
     out, seen = [], set()
     for sym, r in df.iterrows():
         sym = str(sym or "").strip()
@@ -992,6 +993,12 @@ def yahoo_earnings(start: date, days: int) -> list:
         seen.add((d.isoformat(), sym))
         t = str(r.get("Timing") or "").upper()
         eps = fnum(r.get("EPS Estimate"))
+        if eps is not None and math.isnan(eps):
+            eps = None
+        co = re.sub(r"\W+", "", str(r.get("Company") or sym)).lower()
+        if (d.isoformat(), co) in seen:      # 같은 회사의 OTC 중복 티커(SVNDY·SVNDF 등)는 하나만
+            continue
+        seen.add((d.isoformat(), co))
         fq = re.search(r"Q[1-4]\s*\d{4}", str(r.get("Event Name") or ""))
         out.append({"date": d.isoformat(), "symbol": sym, "name": r.get("Company") or sym, "mcap": round(mcap / 1e9),
                     "eps": f"${eps:.2f}" if eps is not None else None, "lastEps": None, "nEst": None,
