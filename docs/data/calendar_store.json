@@ -2866,7 +2866,7 @@
 "country": "GBP",
 "title": "Nationwide HPI m/m",
 "impact": "Low",
-"forecast": "",
+"forecast": "-0.1%",
 "previous": "-0.2%",
 "actual": null
 },
@@ -2911,7 +2911,7 @@
 "country": "USD",
 "title": "Chicago PMI",
 "impact": "Low",
-"forecast": "56.1",
+"forecast": "56.2",
 "previous": "57.4",
 "actual": null
 },
@@ -2947,7 +2947,7 @@
 "country": "CNY",
 "title": "Manufacturing PMI",
 "impact": "Low",
-"forecast": "49.3",
+"forecast": "49.4",
 "previous": "49.4",
 "actual": null
 },
@@ -2974,7 +2974,7 @@
 "country": "USD",
 "title": "Unemployment Claims",
 "impact": "Low",
-"forecast": "189K",
+"forecast": "188K",
 "previous": "181K",
 "actual": null
 },
@@ -3082,6 +3082,15 @@
 "country": "USD",
 "title": "Bank Holiday",
 "impact": "Holiday",
+"forecast": "",
+"previous": "",
+"actual": null
+},
+"2026-12-28T09:30:00-05:00|USD|President Trump Speaks": {
+"date": "2026-12-28T09:30:00-05:00",
+"country": "USD",
+"title": "President Trump Speaks",
+"impact": "Medium",
 "forecast": "",
 "previous": "",
 "actual": null
