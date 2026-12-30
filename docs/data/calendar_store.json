@@ -2920,7 +2920,7 @@
 "country": "USD",
 "title": "Crude Oil Inventories",
 "impact": "Low",
-"forecast": "",
+"forecast": "0.5M",
 "previous": "0.8M",
 "actual": null
 },
@@ -2983,7 +2983,7 @@
 "country": "USD",
 "title": "Natural Gas Storage",
 "impact": "Low",
-"forecast": "",
+"forecast": "-92B",
 "previous": "-101B",
 "actual": null
 },
